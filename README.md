@@ -170,6 +170,16 @@ actually written, so a cast config can be built without reverse-engineering
 that. `script.meta` carries any parsed title-page fields (`title`,
 `author`, etc.).
 
+Parsing never throws: anything it doesn't recognize is staged as action.
+`script.diagnostics` says what it couldn't stage as written, each as
+`{ severity, line, message }`, where `line` is 1-based in the source you
+passed (title page and comments included), or `null` for the script as a
+whole. An **error** means part of the script won't stage as written: a
+parenthetical with no dialogue after it, an unclosed `/*` or `[[`, a bare
+`@` cue, or a script with nothing to stage. A **warning** means it stages
+but something was dropped or reread: a transition, dual dialogue played in
+turn, or a lone uppercase line that reads like a cue with no dialogue.
+
 Deliberately out of scope, the same "modern amenities, later" way the root
 vocabulary itself is scoped — see `src/fountain.js`'s own header comment for
 the reasoning behind each: transitions (no camera to cut on, parsed and

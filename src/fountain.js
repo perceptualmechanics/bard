@@ -1,8 +1,13 @@
 import { compileScript } from './compile.js';
 
 
-const BONEYARD_RE = /\/\*[\s\S]*?\*\//g;
-const NOTE_RE = /\[\[[\s\S]*?\]\]/g;
+// Boneyard (/* */) and notes ([[ ]]) in one alternation, so whichever opens
+// first wins and a note inside a boneyard goes with it.
+const COMMENT_RE = /\/\*[\s\S]*?\*\/|\[\[[\s\S]*?\]\]/g;
+const UNCLOSED_OPENERS = [
+  { token: '/*', message: 'Boneyard opened with /* is never closed with */.' },
+  { token: '[[', message: 'Note opened with [[ is never closed with ]].' },
+];
 
 const EMPHASIS_RES = [
   /\*\*\*([^*]+)\*\*\*/g,
@@ -76,46 +81,91 @@ function isVoiceExtension(extension) {
   return !!extension && /\b(v\.?\s*o\.?|o\.?\s*s\.?)\b/i.test(extension);
 }
 
+/**
+ * Remove notes and boneyard, and remember which source line each remaining
+ * line began on: a comment can swallow newlines, and diagnostics have to
+ * point at the line the writer actually sees.
+ */
+function stripComments(source) {
+  let text = '';
+  let line = 1;
+  const lineOf = [1];
+  const keep = s => {
+    for (const ch of s) {
+      text += ch;
+      if (ch === '\n') lineOf.push(++line);
+    }
+  };
+  let last = 0;
+  for (const m of source.matchAll(COMMENT_RE)) {
+    keep(source.slice(last, m.index));
+    for (const ch of m[0]) if (ch === '\n') line++;
+    last = m.index + m[0].length;
+  }
+  keep(source.slice(last));
+  return { text, lineOf };
+}
+
+/** @returns {{ meta: object|null, start: number }} start is the first body line's index */
 function extractTitlePage(lines) {
   const meta = {};
   let i = 0;
   while (i < lines.length && lines[i].trim() !== '') {
     const m = lines[i].match(/^([A-Za-z '-]+):\s*(.*)$/);
-    if (!m || !TITLE_PAGE_KEYS.has(m[1].trim().toLowerCase())) return { meta: null, rest: lines };
+    if (!m || !TITLE_PAGE_KEYS.has(m[1].trim().toLowerCase())) return { meta: null, start: 0 };
     meta[m[1].trim().toLowerCase()] = m[2].trim();
     i++;
   }
-  if (i === 0) return { meta: null, rest: lines };
+  if (i === 0) return { meta: null, start: 0 };
   while (i < lines.length && lines[i].trim() === '') i++; // consume the blank separator(s)
-  return { meta, rest: lines.slice(i) };
+  return { meta, start: i };
 }
 
-function splitBlocks(lines) {
+/** @returns {{ rows: string[], lines: number[] }[]} each row with its source line number */
+function splitBlocks(lines, lineOf, start) {
   const blocks = [];
-  let cur = [];
-  for (const line of lines) {
-    if (line.trim() === '') {
-      if (cur.length) { blocks.push(cur); cur = []; }
+  let cur = null;
+  for (let i = start; i < lines.length; i++) {
+    if (lines[i].trim() === '') {
+      cur = null;
     } else {
-      cur.push(line);
+      if (!cur) { cur = { rows: [], lines: [] }; blocks.push(cur); }
+      cur.rows.push(lines[i]);
+      cur.lines.push(lineOf[i]);
     }
   }
-  if (cur.length) blocks.push(cur);
   return blocks;
 }
+
+/**
+ * @typedef {{ severity: 'error'|'warning', line: number|null, message: string }} Diagnostic
+ *   An error means part of the script won't be staged as written; a warning
+ *   means it stages, but something the writer wrote is dropped or reread.
+ *   `line` is 1-based in the source as given (title page, notes and boneyard
+ *   included), or null for a problem with the script as a whole.
+ */
 
 /**
  * Parse a Fountain-subset script into bard.js's native scene shape.
  * @param {string} source
  * @returns {{ meta: object|null, scenes: {slug:string,cast:string[],events:object[]}[],
- *             castNames: Record<string,string> }}
+ *             castNames: Record<string,string>, diagnostics: Diagnostic[] }}
  */
 export function parseFountainScript(source) {
-  const stripped = source.replace(BONEYARD_RE, '').replace(NOTE_RE, '');
-  const allLines = stripped.replace(/\r\n?/g, '\n').split('\n');
+  const { text, lineOf } = stripComments(source.replace(/\r\n?/g, '\n'));
+  const allLines = text.split('\n');
 
-  const { meta, rest } = extractTitlePage(allLines);
-  const blocks = splitBlocks(rest);
+  /** @type {Diagnostic[]} */
+  const diagnostics = [];
+  const report = (severity, line, message) => diagnostics.push({ severity, line, message });
+
+  for (const { token, message } of UNCLOSED_OPENERS) {
+    const at = text.indexOf(token);
+    if (at >= 0) report('error', lineOf[text.slice(0, at).split('\n').length - 1], message);
+  }
+
+  const { meta, start } = extractTitlePage(allLines);
+  const blocks = splitBlocks(allLines, lineOf, start);
 
   const scenes = [];
   const castNames = {};
@@ -140,8 +190,8 @@ export function parseFountainScript(source) {
     scene.events.push({ type: 'line', key, text, mask: mask || undefined, voice: !!voice || undefined });
   }
 
-  for (const block of blocks) {
-    const first = block[0].trim();
+  for (const { rows, lines } of blocks) {
+    const first = rows[0].trim();
 
     if (isSceneHeading(first)) {
       scene = { slug: headingText(first), cast: new Set(), events: [] };
@@ -152,63 +202,90 @@ export function parseFountainScript(source) {
 
     if (PAGE_BREAK_RE.test(first)) continue; // no pages here, nothing to do
 
-    if (block.length === 1 && (TRANSITION_RE.test(first) || FORCED_TRANSITION_RE.test(first)) &&
+    if (rows.length === 1 && (TRANSITION_RE.test(first) || FORCED_TRANSITION_RE.test(first)) &&
         !CENTERED_RE.test(first)) {
-      continue; // no camera to cut on — see file header
+      report('warning', lines[0], `Transition "${first}" is dropped: there's no camera to cut on.`);
+      continue;
     }
 
     const centered = first.match(CENTERED_RE);
-    if (block.length === 1 && centered) {
+    if (rows.length === 1 && centered) {
       ensureScene();
       scene.events.push({ type: 'chorus', text: cleanText(centered[1]) });
       continue;
     }
 
-    const cue = block.length > 1 ? parseCueLine(first) : null;
-    if (cue && cue.valid) {
+    const cue = parseCueLine(first);
+    if (cue.forced && !cue.valid) {
+      report('error', lines[0], 'A forced character cue (@) needs a name after the @.');
+    }
+
+    if (rows.length > 1 && cue.valid) {
+      if (cue.dual) {
+        report('warning', lines[0],
+          `Dual dialogue (^) isn't staged at the same time: ${cue.name} speaks after the line before.`);
+      }
       const key = slugifyKey(cue.name);
       const voice = isVoiceExtension(cue.extension);
       let mask = null;
       let buf = [];
+      let pending = null; // a parenthetical still waiting for its dialogue
+      const dangling = p => report('error', p.line, `Parenthetical ${p.text} has no dialogue after it.`);
       const flush = () => {
         if (buf.length) {
           speak(key, cue.name, cleanText(buf.join(' ')), mask, voice);
           buf = [];
         }
       };
-      for (const rawLine of block.slice(1)) {
-        const paren = rawLine.trim().match(PARENTHETICAL_RE);
+      rows.slice(1).forEach((rawLine, i) => {
+        const row = rawLine.trim();
+        const paren = row.match(PARENTHETICAL_RE);
         if (paren) {
           flush();
+          if (pending) dangling(pending);
+          pending = { text: row, line: lines[i + 1] };
           mask = slugifyKey(paren[1]);
         } else {
-          buf.push(rawLine.trim());
+          buf.push(row);
+          pending = null;
         }
-      }
+      });
       flush();
+      if (pending) dangling(pending);
       continue;
     }
 
+    if (rows.length === 1 && cue.valid) {
+      report('warning', lines[0],
+        `"${first}" reads as a character cue with no dialogue under it, so it's staged as action. ` +
+        'If it is a cue, put the dialogue on the next line with no blank line between.');
+    }
+
     ensureScene();
-    scene.events.push({ type: 'chorus', text: cleanText(block.map(l => l.trim()).join(' ')) });
+    scene.events.push({ type: 'chorus', text: cleanText(rows.map(l => l.trim()).join(' ')) });
+  }
+
+  if (!scenes.some(s => s.events.length)) {
+    report('error', null, 'The script has nothing to stage: no action, dialogue or centered text.');
   }
 
   return {
     meta,
     scenes: scenes.map(s => ({ slug: s.slug, cast: [...s.cast], events: s.events })),
     castNames,
+    diagnostics,
   };
 }
 
 /**
  * Convenience wrapper mirroring compileLegacyScript: parse then flatten via
  * compileScript in one call. `meta`/`castNames` ride along on the returned
- * object (Player only ever reads `.scenes`/`.timeline`, so this is additive,
+ * object, with `diagnostics` (Player only ever reads `.scenes`/`.timeline`, so this is additive,
  * not a shape change) — a consumer authoring in Fountain gets the script's
  * title-page metadata and a key->as-written-name map for free, instead of
  * having to reverse-engineer how a character's name became its slug.
  */
 export function compileFountainScript(source, opts = {}) {
-  const { meta, scenes, castNames } = parseFountainScript(source);
-  return { ...compileScript(scenes, opts), meta, castNames };
+  const { meta, scenes, castNames, diagnostics } = parseFountainScript(source);
+  return { ...compileScript(scenes, opts), meta, castNames, diagnostics };
 }
