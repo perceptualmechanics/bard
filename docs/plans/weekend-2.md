@@ -181,7 +181,7 @@ Each is one commit with its tests.
 
 ## Outcome
 
-Recorded Nov 15, 2026, on branch `assistant-weekend-2`. Not pushed.
+Recorded Nov 15, 2026, on branch `assistant-weekend-2`. Not pushed; the demo build is deployed.
 
 **Done, in demo mode.** "Write a short scene: two strangers share an
 umbrella" plays the whole loop:
@@ -232,8 +232,11 @@ rows.
 - **No real model has run the loop.** Whether Claude follows the prompt and
   the tools as the demo does is the first thing to check once there are
   credits, and the first real streams to keep as fixtures.
-- **What goes on the live link** is Scott's call: the real build, which
-  errors without credits, or the demo build, labelled.
-- **Not deployed.** The live Worker still runs the weekend-1 build; this
-  branch's Worker sends tools that only this branch's app can run, so the
-  two have to deploy together.
+- **The live link runs the demo build**, Scott's call, until there are
+  credits. Deployed from this branch with `npm run deploy:demo`, which
+  builds with `production,demo` and fails unless demo mode is there and no
+  key is. Checked live: the page answers 200, the bundle carries the demo
+  marker, and the three Playwright flows pass against the live URL on
+  desktop (light) and phone (dark), with axe clean. The Worker went out
+  with it, so it now sends the four tools and prompt v2; the demo page
+  never calls it. Going back to the real build is `npm run deploy`.

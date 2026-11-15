@@ -17,13 +17,15 @@ npm test          # Vitest
 npm run e2e       # Playwright + axe against demo mode, in your installed Chrome
 npm run dev       # production build behind a local Worker (needs worker/.dev.vars)
 npm run deploy    # build, then wrangler deploy
+npm run deploy:demo  # the demo build, deliberately, for the live link without credits
 ```
 
 **Demo mode** swaps the network call for scripted replies and nothing
 else: the SDK, the tool loop, the tools, the theater and the approval card
 are the real ones. It's labelled on screen. The production build is checked
 after every build (`scripts/check-build.mjs`) for an API key and for any
-demo code, and fails on either.
+demo code, and fails on either. `deploy:demo` checks the other way: still
+no key, and demo mode must be there.
 
 ## How it fits together
 
