@@ -290,6 +290,7 @@ describe('ConversationStore', () => {
       store.reject('Too polite.');
       await until(() => !store.busy());
       expect(scripts.staged().number).toBe(1);
+      expect(scripts.preview()).toBeNull();
       expect(sent[3].messages.at(-1).content[0].content).toBe('Rejected by the person.\n<reason>\nToo polite.\n</reason>');
       expect(steps(store).at(-1)).toEqual(['apply_script', 'done']);
     });
@@ -305,6 +306,7 @@ describe('ConversationStore', () => {
       expect(store.pendingApproval()).toBeNull();
       expect(steps(store).at(-1)).toEqual(['apply_script', 'stopped']);
       expect(scripts.staged().number).toBe(1);
+      expect(scripts.preview()).toBeNull();
 
       store.send('Never mind.');
       await until(() => sent.length === 4);

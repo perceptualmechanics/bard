@@ -284,10 +284,15 @@ export class ConversationStore {
     };
   }
 
+  /**
+   * A draft the person turns down, with Reject or with Stop, leaves the
+   * stage with the card: what's playing goes back to the staged version.
+   */
   private waitForApproval(request: ApprovalRequest, signal: AbortSignal): Promise<Decision> {
     return new Promise((resolve, reject) => {
       const onAbort = () => {
         this.approvalState.set(null);
+        this.scripts.endPreview();
         reject(signal.reason);
       };
       signal.addEventListener('abort', onAbort, { once: true });
@@ -297,6 +302,7 @@ export class ConversationStore {
         decide: decision => {
           signal.removeEventListener('abort', onAbort);
           this.approvalState.set(null);
+          if (decision.kind === 'reject') this.scripts.endPreview();
           resolve(decision);
         },
       });
