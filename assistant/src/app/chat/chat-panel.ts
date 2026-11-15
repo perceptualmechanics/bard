@@ -1,5 +1,7 @@
 import { Component, ElementRef, ViewEncapsulation, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { ConversationStore } from '../conversation/conversation.store';
+import { ScriptStore } from '../stage/script.store';
+import { ApprovalCard } from './approval-card';
 import { MarkdownPipe } from './markdown.pipe';
 import { SegmentsPipe } from './segments.pipe';
 import { SUGGESTED_PROMPTS } from './suggestions';
@@ -7,7 +9,7 @@ import { ToolStep } from './tool-step';
 
 @Component({
   selector: 'app-chat-panel',
-  imports: [MarkdownPipe, SegmentsPipe, ToolStep],
+  imports: [ApprovalCard, MarkdownPipe, SegmentsPipe, ToolStep],
   encapsulation: ViewEncapsulation.None,
   template: `
     <h2 class="visually-hidden">Conversation</h2>
@@ -31,6 +33,14 @@ import { ToolStep } from './tool-step';
                   }
                 </ul>
               }
+            }
+            @if ($last && store.pendingApproval(); as approval) {
+              <app-approval-card
+                [request]="approval"
+                (apply)="decide(() => store.approve())"
+                (reject)="decide(() => store.reject($event))"
+                (previewAgain)="scripts.startPreview(approval.script)"
+              />
             }
             @switch (turn.status) {
               @case ('streaming') {
@@ -190,6 +200,7 @@ import { ToolStep } from './tool-step';
 })
 export class ChatPanel {
   protected readonly store = inject(ConversationStore);
+  protected readonly scripts = inject(ScriptStore);
   protected readonly suggestions = SUGGESTED_PROMPTS;
   protected readonly draft = signal('');
   private readonly prompt = viewChild.required<ElementRef<HTMLTextAreaElement>>('prompt');
@@ -198,6 +209,12 @@ export class ChatPanel {
     // preventScroll: on a phone the box sits below the stage, and the page
     // should open on the scene, not scrolled past it.
     afterNextRender(() => this.prompt().nativeElement.focus({ preventScroll: true }));
+  }
+
+  /** The card goes once it's answered, so focus goes back to the message box. */
+  protected decide(answer: () => void): void {
+    answer();
+    this.prompt().nativeElement.focus();
   }
 
   protected onEnter(event: Event): void {

@@ -11,7 +11,9 @@ function stubStore() {
     turns,
     busy: computed(() => turns().at(-1)?.status === 'streaming'),
     canRetry: computed(() => turns().at(-1)?.status === 'error'),
-    pendingApproval: signal(null),
+    pendingApproval: signal<{ toolUseId: string; script: string; summary: string } | null>(null),
+    approve: vi.fn(),
+    reject: vi.fn(),
     announcement: signal(''),
     send: (text: string) => sent.push(text),
     stop: vi.fn(),
@@ -132,5 +134,21 @@ describe('ChatPanel', () => {
     expect(live.length).toBe(1);
     expect(live[0].getAttribute('aria-live')).toBe('polite');
     expect(live[0].textContent).toBe('Claude is replying.');
+  });
+
+  it('shows the approval card in the last reply, and returns focus to the message box after', async () => {
+    const { el, turns, store, fixture, textarea } = await render();
+    const tool = { kind: 'tool' as const, id: 'toolu_1', name: 'apply_script', input: {}, status: 'awaiting-approval' as const };
+    turns.set([{ id: 0, text: 'Write it.', parts: [tool], status: 'streaming' }]);
+    store.pendingApproval.set({ toolUseId: 'toolu_1', script: 'INT. ROOM\n\nA chair.', summary: 'Adds a chair.' });
+    await fixture.whenStable();
+
+    const card = el.querySelector('li.assistant app-approval-card')!;
+    expect(card.textContent).toContain('Adds a chair.');
+    const apply = [...card.querySelectorAll('button')].find(b => b.textContent === 'Apply')!;
+    expect(document.activeElement).toBe(apply);
+    apply.click();
+    expect(store.approve).toHaveBeenCalled();
+    expect(document.activeElement).toBe(textarea);
   });
 });
