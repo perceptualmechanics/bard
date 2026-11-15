@@ -3,6 +3,10 @@
   "name": "bard-assistant",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // Served at bard-assistant.perceptualmechanics.workers.dev. Per-version
+  // preview URLs stay off: they'd be more public addresses spending the key.
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     // The Angular build. Anything not under /api is a static file or the app shell.
     "directory": "../dist/bard-assistant/browser",
