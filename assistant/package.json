@@ -6,7 +6,10 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "postbuild": "node scripts/check-no-key.mjs dist/bard-assistant",
+    "deploy": "npm run build && npm --prefix worker run deploy",
+    "dev": "npm run build && npm --prefix worker run dev"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
