@@ -10,7 +10,8 @@
     "postbuild": "node scripts/check-build.mjs dist/bard-assistant",
     "deploy": "npm run build && npm --prefix worker run deploy",
     "dev": "npm run build && npm --prefix worker run dev",
-    "demo": "ng serve --configuration demo"
+    "demo": "ng serve --configuration demo",
+    "e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
@@ -31,6 +32,8 @@
     "@angular/build": "^22.2.7",
     "@angular/cli": "^22.2.7",
     "@angular/compiler-cli": "^22.2.0",
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.1",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
