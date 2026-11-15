@@ -1,23 +1,26 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ChatMessage, ConversationStore } from '../conversation/conversation.store';
+import { type ChatTurn, ConversationStore } from '../conversation/conversation.store';
 import { ChatPanel } from './chat-panel';
 import { SUGGESTED_PROMPTS } from './suggestions';
 
 function stubStore() {
-  const messages = signal<ChatMessage[]>([]);
+  const turns = signal<ChatTurn[]>([]);
   const sent: string[] = [];
   const store = {
-    messages,
-    busy: computed(() => messages().at(-1)?.status === 'streaming'),
-    canRetry: computed(() => messages().at(-1)?.status === 'error'),
+    turns,
+    busy: computed(() => turns().at(-1)?.status === 'streaming'),
+    canRetry: computed(() => turns().at(-1)?.status === 'error'),
+    pendingApproval: signal(null),
     announcement: signal(''),
     send: (text: string) => sent.push(text),
     stop: vi.fn(),
     retry: vi.fn(),
   };
-  return { store, messages, sent };
+  return { store, turns, sent };
 }
+
+const textParts = (text: string) => (text ? [{ kind: 'text' as const, text }] : []);
 
 async function render() {
   const stub = stubStore();
@@ -70,17 +73,14 @@ describe('ChatPanel', () => {
   });
 
   it('shows Stop while a reply streams, and Retry only on the last failed turn', async () => {
-    const { el, messages, fixture, store } = await render();
-    messages.set([
-      { id: 0, role: 'user', text: 'Hi', status: 'complete' },
-      { id: 1, role: 'assistant', text: '', status: 'streaming' },
-    ]);
+    const { el, turns, fixture, store } = await render();
+    turns.set([{ id: 0, text: 'Hi', parts: [], status: 'streaming' }]);
     await fixture.whenStable();
     const stop = [...el.querySelectorAll('button')].find(b => b.textContent === 'Stop')!;
     stop.click();
     expect(store.stop).toHaveBeenCalled();
 
-    messages.update(m => [...m.slice(0, -1), { id: 1, role: 'assistant', text: '', status: 'error', error: 'The connection dropped.' }]);
+    turns.set([{ id: 0, text: 'Hi', parts: [], status: 'error', error: 'The connection dropped.' }]);
     await fixture.whenStable();
     expect(el.textContent).toContain('The connection dropped.');
     [...el.querySelectorAll('button')].find(b => b.textContent === 'Retry')!.click();
@@ -88,11 +88,8 @@ describe('ChatPanel', () => {
   });
 
   it('renders replies as sanitized Markdown, with the speaker named for screen readers', async () => {
-    const { el, messages, fixture } = await render();
-    messages.set([
-      { id: 0, role: 'user', text: '<b>raw</b>', status: 'complete' },
-      { id: 1, role: 'assistant', text: '**Bold** [link](https://fountain.io)', status: 'complete' },
-    ]);
+    const { el, turns, fixture } = await render();
+    turns.set([{ id: 0, text: '<b>raw</b>', parts: textParts('**Bold** [link](https://fountain.io)'), status: 'complete' }]);
     await fixture.whenStable();
     const [user, reply] = el.querySelectorAll('li');
     expect(user.querySelector('b')).toBeNull();
@@ -103,21 +100,21 @@ describe('ChatPanel', () => {
   });
 
   it("keeps a code block focusable through Angular's own sanitizer", async () => {
-    const { el, messages, fixture } = await render();
-    messages.set([{ id: 0, role: 'assistant', text: '```\nINT. BAR\n```', status: 'complete' }]);
+    const { el, turns, fixture } = await render();
+    turns.set([{ id: 0, text: 'Show me.', parts: textParts('```\nINT. BAR\n```'), status: 'complete' }]);
     await fixture.whenStable();
     expect(el.querySelector('.reply pre')?.getAttribute('tabindex')).toBe('0');
   });
 
   it('offers the suggested prompts as buttons that send, until the conversation starts', async () => {
-    const { el, sent, messages, fixture } = await render();
+    const { el, sent, turns, fixture } = await render();
     const buttons = [...el.querySelectorAll<HTMLButtonElement>('.suggestions button')];
     expect(buttons.map(b => b.textContent?.trim())).toEqual([...SUGGESTED_PROMPTS]);
     expect(el.querySelector('.suggestions')?.getAttribute('aria-labelledby')).toBe('suggestions-label');
     buttons[1].click();
     expect(sent).toEqual([SUGGESTED_PROMPTS[1]]);
 
-    messages.set([{ id: 0, role: 'user', text: SUGGESTED_PROMPTS[1], status: 'complete' }]);
+    turns.set([{ id: 0, text: SUGGESTED_PROMPTS[1], parts: [], status: 'streaming' }]);
     await fixture.whenStable();
     expect(el.querySelector('.suggestions')).toBeNull();
   });

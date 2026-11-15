@@ -15,17 +15,54 @@ export function messageStart(): string {
   });
 }
 
-export function textBlockStart(): string {
-  return event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+export function textBlockStart(index = 0): string {
+  return event('content_block_start', { index, content_block: { type: 'text', text: '' } });
 }
 
-export function textDelta(text: string): string {
-  return event('content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
+export function textDelta(text: string, index = 0): string {
+  return event('content_block_delta', { index, delta: { type: 'text_delta', text } });
+}
+
+export function blockStop(index = 0): string {
+  return event('content_block_stop', { index });
+}
+
+/** A whole text block at once. */
+export function textBlock(text: string, index = 0): string {
+  return textBlockStart(index) + textDelta(text, index) + blockStop(index);
+}
+
+/** A whole thinking block, signature included, as the model always sends one. */
+export function thinkingBlock(thinking: string, signature: string, index = 0): string {
+  return (
+    event('content_block_start', { index, content_block: { type: 'thinking', thinking: '', signature: '' } }) +
+    event('content_block_delta', { index, delta: { type: 'thinking_delta', thinking } }) +
+    event('content_block_delta', { index, delta: { type: 'signature_delta', signature } }) +
+    blockStop(index)
+  );
+}
+
+export interface ToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly input: object;
+}
+
+export function toolUseBlockStart({ id, name }: ToolCall, index: number): string {
+  return event('content_block_start', { index, content_block: { type: 'tool_use', id, name, input: {} } });
+}
+
+export function inputJsonDelta(partialJson: string, index: number): string {
+  return event('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: partialJson } });
+}
+
+/** A whole tool call at once: its input arrives as one JSON delta. */
+export function toolUseBlock(call: ToolCall, index: number): string {
+  return toolUseBlockStart(call, index) + inputJsonDelta(JSON.stringify(call.input), index) + blockStop(index);
 }
 
 export function messageEnd(stopReason = 'end_turn'): string {
   return (
-    event('content_block_stop', { index: 0 }) +
     event('message_delta', { delta: { stop_reason: stopReason, stop_sequence: null }, usage: { output_tokens: 0 } }) +
     event('message_stop', {})
   );

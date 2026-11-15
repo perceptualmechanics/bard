@@ -47,6 +47,8 @@ describe('demo mode through the real store', () => {
     return TestBed.inject(ConversationStore);
   }
   const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+  const lastReply = (store: ConversationStore) =>
+    store.turns().at(-1)!.parts.flatMap(p => (p.kind === 'text' ? [p.text] : [])).join('');
   async function until(check: () => boolean) {
     for (let i = 0; i < 400 && !check(); i++) await settle();
     expect(check()).toBe(true);
@@ -56,26 +58,26 @@ describe('demo mode through the real store', () => {
     const store = setup();
     store.send(SUGGESTED_PROMPTS[2]);
     await until(() => !store.busy());
-    expect(store.messages().at(-1)).toMatchObject({ status: 'complete', text: textOf(SUGGESTED_PROMPTS[2]) });
+    expect(store.turns().at(-1)?.status).toBe('complete');
+    expect(lastReply(store)).toBe(textOf(SUGGESTED_PROMPTS[2]));
   });
 
   it('stops partway when asked, keeping what arrived', async () => {
     const store = setup();
     const full = textOf(SUGGESTED_PROMPTS[0]);
     store.send(SUGGESTED_PROMPTS[0]);
-    await until(() => (store.messages().at(-1)?.text.length ?? 0) > 20);
+    await until(() => lastReply(store).length > 20);
     store.stop();
     await until(() => !store.busy());
-    const last = store.messages().at(-1)!;
-    expect(last.status).toBe('stopped');
-    expect(full.startsWith(last.text)).toBe(true);
-    expect(last.text.length).toBeLessThan(full.length);
+    expect(store.turns().at(-1)?.status).toBe('stopped');
+    expect(full.startsWith(lastReply(store))).toBe(true);
+    expect(lastReply(store).length).toBeLessThan(full.length);
   });
 
   it('shows the error path on cue', async () => {
     const store = setup();
     store.send('Please simulate an error.');
     await until(() => !store.busy());
-    expect(store.messages().at(-1)?.error).toBe('Too many requests. Try again in a minute.');
+    expect(store.turns().at(-1)?.error).toBe('Too many requests. Try again in a minute.');
   });
 });

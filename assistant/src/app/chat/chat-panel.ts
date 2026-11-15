@@ -10,29 +10,33 @@ import { SUGGESTED_PROMPTS } from './suggestions';
   template: `
     <h2 class="visually-hidden">Conversation</h2>
 
-    @if (store.messages().length) {
+    @if (store.turns().length) {
       <ol class="messages">
-        @for (message of store.messages(); track message.id) {
-          <li [class]="message.role">
-            <span class="visually-hidden">{{ message.role === 'user' ? 'You said:' : 'Claude said:' }}</span>
-            @if (message.role === 'user') {
-              <p>{{ message.text }}</p>
-            } @else {
-              <div class="reply" [innerHTML]="message.text | markdown"></div>
-              @switch (message.status) {
-                @case ('streaming') {
-                  @if (!message.text) {
-                    <p class="note">Thinking…</p>
-                  }
+        @for (turn of store.turns(); track turn.id) {
+          <li class="user">
+            <span class="visually-hidden">You said:</span>
+            <p>{{ turn.text }}</p>
+          </li>
+          <li class="assistant">
+            <span class="visually-hidden">Claude said:</span>
+            @for (part of turn.parts; track $index) {
+              @if (part.kind === 'text') {
+                <div class="reply" [innerHTML]="part.text | markdown"></div>
+              }
+            }
+            @switch (turn.status) {
+              @case ('streaming') {
+                @if (!turn.parts.length) {
+                  <p class="note">Thinking…</p>
                 }
-                @case ('stopped') {
-                  <p class="note">Stopped.</p>
-                }
-                @case ('error') {
-                  <p class="note error">{{ message.error }}</p>
-                  @if ($last && store.canRetry()) {
-                    <button type="button" class="secondary" (click)="store.retry()">Retry</button>
-                  }
+              }
+              @case ('stopped') {
+                <p class="note">Stopped.</p>
+              }
+              @case ('error') {
+                <p class="note error">{{ turn.error }}</p>
+                @if ($last && store.canRetry()) {
+                  <button type="button" class="secondary" (click)="store.retry()">Retry</button>
                 }
               }
             }

@@ -1,4 +1,4 @@
-import { errorResponse, messageEnd, messageStart, textBlockStart, textDelta } from '../conversation/sse';
+import { blockStop, errorResponse, messageEnd, messageStart, textBlockStart, textDelta } from '../conversation/sse';
 import { DEMO_BUILD_MARKER, demoReplyFor } from './replies';
 
 /**
@@ -34,7 +34,7 @@ export function createDemoFetch({ chunkDelayMs = CHUNK_DELAY_MS } = {}): typeof 
       return errorResponse(429, 'rate_limit_error', 'Scripted rate limit (demo mode).', { 'retry-after': '60' });
     }
 
-    const events = [messageStart() + textBlockStart(), ...chunk(reply.text).map(textDelta), messageEnd()];
+    const events = [messageStart() + textBlockStart(), ...chunk(reply.text).map(text => textDelta(text)), blockStop() + messageEnd()];
     const encoder = new TextEncoder();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const body = new ReadableStream<Uint8Array>({

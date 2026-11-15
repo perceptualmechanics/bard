@@ -13,8 +13,16 @@ export const MAX_FAILED_VALIDATIONS = 3;
 export type Decision = { readonly kind: 'apply' } | { readonly kind: 'reject'; readonly reason: string };
 
 export interface ApprovalRequest {
+  /** The apply_script call it answers, so the chat can show it with that step. */
+  readonly toolUseId: string;
   readonly script: string;
   readonly summary: string;
+}
+
+export interface ToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly input: unknown;
 }
 
 /** What the tools act on. The script store and the conversation store provide it. */
@@ -89,12 +97,12 @@ export class TurnTools {
 
   constructor(private readonly context: ToolContext) {}
 
-  async run(name: string, input: unknown, signal: AbortSignal): Promise<ToolOutcome> {
+  async run({ id, name, input }: ToolCall, signal: AbortSignal): Promise<ToolOutcome> {
     if (!isToolName(name)) return invalid(name, `There is no tool named ${name}.`);
-    return this.runTool(name, input, signal);
+    return this.runTool(id, name, input, signal);
   }
 
-  private async runTool(name: ToolName, input: unknown, signal: AbortSignal): Promise<ToolOutcome> {
+  private async runTool(id: string, name: ToolName, input: unknown, signal: AbortSignal): Promise<ToolOutcome> {
     if (name === 'list_examples') return this.listExamples();
 
     const script = stringField(input, 'script');
@@ -104,7 +112,7 @@ export class TurnTools {
 
     const summary = stringField(input, 'summary');
     if (summary === null) return invalid(name, 'The input needs a non-empty summary.');
-    return this.apply(script, summary.replace(/\s+/g, ' ').trim(), signal);
+    return this.apply(id, script, summary.replace(/\s+/g, ' ').trim(), signal);
   }
 
   private listExamples(): ToolOutcome {
@@ -166,7 +174,7 @@ export class TurnTools {
     };
   }
 
-  private async apply(script: string, summary: string, signal: AbortSignal): Promise<ToolOutcome> {
+  private async apply(toolUseId: string, script: string, summary: string, signal: AbortSignal): Promise<ToolOutcome> {
     if (!this.validated.has(script)) {
       return {
         result: { tool: 'apply_script', outcome: 'not-validated' },
@@ -174,7 +182,7 @@ export class TurnTools {
         isError: true,
       };
     }
-    const decision = await this.context.approve({ script, summary }, signal);
+    const decision = await this.context.approve({ toolUseId, script, summary }, signal);
     if (decision.kind === 'apply') {
       const version = this.context.apply(script, summary);
       return {
