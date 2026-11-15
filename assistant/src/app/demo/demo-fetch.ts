@@ -1,5 +1,15 @@
-import { blockStop, errorResponse, messageEnd, messageStart, textBlockStart, textDelta } from '../conversation/sse';
-import { DEMO_BUILD_MARKER, demoReplyFor } from './replies';
+import type Anthropic from '@anthropic-ai/sdk';
+import {
+  blockStop,
+  errorResponse,
+  inputJsonDelta,
+  messageEnd,
+  messageStart,
+  textBlockStart,
+  textDelta,
+  toolUseBlockStart,
+} from '../conversation/sse';
+import { DEMO_BUILD_MARKER, type DemoBlock, demoReplyFor } from './replies';
 
 /**
  * Close to a fast model's pace, and slow enough to see the reply stream in
@@ -7,16 +17,33 @@ import { DEMO_BUILD_MARKER, demoReplyFor } from './replies';
  */
 const CHUNK_DELAY_MS = 35;
 
+/**
+ * A tool's input streams as JSON in pieces of this many characters, so the
+ * step row shows "Writing a draft…" for about as long as a real one would.
+ */
+const INPUT_CHUNK_CHARS = 24;
+
 /** Each word with the space after it, plus any leading space, so the chunks rejoin exactly. */
 export function chunk(text: string): string[] {
   return text.match(/\S+\s*|\s+/g) ?? [];
 }
 
-function lastUserText(body: string): string {
-  const { messages } = JSON.parse(body) as { messages: { role: string; content: unknown }[] };
-  const content = messages.at(-1)?.content;
-  if (typeof content === 'string') return content;
-  return Array.isArray(content) ? content.map(block => (block as { text?: string }).text ?? '').join(' ') : '';
+/** Fixed-size pieces, which rejoin exactly. */
+function pieces(text: string, size: number): string[] {
+  return Array.from({ length: Math.ceil(text.length / size) }, (_, i) => text.slice(i * size, (i + 1) * size));
+}
+
+/** A block's events, one stream chunk each. */
+function blockEvents(block: DemoBlock, index: number): string[] {
+  if (block.type === 'text') {
+    return [textBlockStart(index), ...chunk(block.text).map(text => textDelta(text, index)), blockStop(index)];
+  }
+  const json = JSON.stringify(block.input);
+  return [
+    toolUseBlockStart(block, index),
+    ...pieces(json, INPUT_CHUNK_CHARS).map(piece => inputJsonDelta(piece, index)),
+    blockStop(index),
+  ];
 }
 
 /**
@@ -29,12 +56,17 @@ export function createDemoFetch({ chunkDelayMs = CHUNK_DELAY_MS } = {}): typeof 
     const signal = init?.signal ?? undefined;
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-    const reply = demoReplyFor(lastUserText(String(init?.body)));
+    const { messages } = JSON.parse(String(init?.body)) as { messages: Anthropic.Beta.BetaMessageParam[] };
+    const reply = demoReplyFor(messages);
     if (reply.kind === 'rate-limit') {
       return errorResponse(429, 'rate_limit_error', 'Scripted rate limit (demo mode).', { 'retry-after': '60' });
     }
 
-    const events = [messageStart() + textBlockStart(), ...chunk(reply.text).map(text => textDelta(text)), blockStop() + messageEnd()];
+    const events = [
+      messageStart(),
+      ...reply.blocks.flatMap((block, index) => blockEvents(block, index)),
+      messageEnd(reply.stopReason),
+    ];
     const encoder = new TextEncoder();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const body = new ReadableStream<Uint8Array>({

@@ -1,7 +1,7 @@
 /**
- * The empty chat's suggested prompts. Each works without Claude seeing the
- * scene on stage (it can't until weekend 2), and demo mode has a scripted
- * reply for each one; a test holds both to this list.
+ * The empty chat's suggested prompts: one that runs the whole agent loop and
+ * two questions. Demo mode has a scripted answer for each; a test holds it
+ * to this list.
  */
 export const SUGGESTED_PROMPTS = [
   'Write a short scene: two strangers share an umbrella.',
