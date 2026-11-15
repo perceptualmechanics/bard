@@ -44,7 +44,7 @@ It's for anyone who wants to stage a scene without hand-writing the script forma
 
 - No user accounts or database: scripts live in the browser, and in share links if that stretch ships.
 - No model training, RAG or vector store. It doesn't need them, and adding them would be resume decoration.
-- No changes to bard.js itself beyond what's needed to embed it. If the agent exposes a gap in the engine, note it for later.
+- No changes to bard.js beyond what the agent's tools need. *(Revised Nov 15: originally "beyond what's needed to embed it".)* Fix an engine gap when it blocks a tool, parser error reporting first, as its own engine commit with tests. Note the rest in `docs/engine-gaps.md`.
 
 ## 3. Architecture
 

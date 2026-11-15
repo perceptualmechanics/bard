@@ -1,0 +1,34 @@
+# Engine gaps
+
+What the Script Assistant needs from bard.js and doesn't have yet. The rule
+(brief, §2 non-goals): fix a gap when it blocks one of the agent's tools,
+and note everything else here.
+
+## Fixed
+
+- **Parser error reporting.** `parseFountainScript` accepted any text and
+  never said what it couldn't stage, which left `validate_script` nothing to
+  return and broke the validate-and-retry loop. It now returns
+  `diagnostics`, each with a severity, a line number in the source and a
+  message.
+
+## Fix if it blocks a weekend goal
+
+- **No exits in Fountain.** The subset only ever produces `enter`, the first
+  time a character speaks. Nothing in it produces `exit`, so "one walks away"
+  can't be staged, and the eval case "the figure named Ana exits" can't pass.
+  Fountain has no structured exit, so this needs a convention, such as an
+  action line like `ANA exits.` read as a stage direction. That's a design
+  call for the format, not a parser fix.
+
+## Later: bard.js v0.2, with the staging notes
+
+- **Timing is private.** Each beat's duration comes from constants inside
+  `Player.js` (`MS_PER_CHAR`, `MIN_DUR`, `MAX_DUR`, `INTERMISSION_DUR`). The
+  app can't say "the scene runs 40 seconds" without copying them, and
+  nothing in a script can slow a beat ("slow the hesitation"). Both belong
+  with the staging-notes work: pacing is a staging note, and the duration
+  rule should be exported once for the player and the app.
+- **The renderer sizes to the window.** `DomRenderer`'s `clamp(…vw)` sizes
+  follow the viewport, not the element it's mounted in, so figures in a pane
+  scale with the whole window. Container query units (`cqi`) would fix it.
