@@ -56,9 +56,6 @@
               "sourceMap": true
             },
             "demo": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true,
               "fileReplacements": [
                 {
                   "replace": "src/app/conversation/transport.ts",
@@ -79,7 +76,7 @@
               "buildTarget": "bard-assistant:build:development"
             },
             "demo": {
-              "buildTarget": "bard-assistant:build:demo"
+              "buildTarget": "bard-assistant:build:development,demo"
             }
           },
           "defaultConfiguration": "development"
