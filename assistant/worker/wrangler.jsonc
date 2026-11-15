@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bard-assistant",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    // The Angular build. Anything not under /api is a static file or the app shell.
+    "directory": "../dist/bard-assistant/browser",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "1001",
+      // One agent turn in weekend 2 is about four requests (validate, preview,
+      // apply, reply), so 20 a minute is five turns: plenty for a person,
+      // little for a script.
+      "simple": { "limit": 20, "period": 60 }
+    }
+  ],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+ANTHROPIC_API_KEY=
+# Only for ng serve on another port:
+# EXTRA_ORIGINS=http://localhost:4200

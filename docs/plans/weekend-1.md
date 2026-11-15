@@ -114,7 +114,7 @@ Test:
 - `assistant/worker/wrangler.jsonc`: static assets from the Angular build
   (`not_found_handling: "single-page-application"`), `run_worker_first` for
   `/api/*`, a Rate Limiting binding
-- `assistant/worker/src/index.ts`: `POST /api/messages` only. The proxy reads just
+- `assistant/worker/src/index.ts`: `POST /api/v1/messages` only (the SDK appends `/v1/messages` to its base URL). The proxy reads just
   `messages` from the body and sets everything else itself: model,
   `max_tokens` cap, system prompt, `stream: true`, fallbacks. A page can't
   turn the key into a general Claude endpoint by sending its own model or
