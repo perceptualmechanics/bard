@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { compileFountainScript } from 'bardjs';
-import bridge from './examples/bridge.fountain';
+import bridge from '../examples/bridge.fountain';
 import { Theater } from './theater';
 
 @Component({

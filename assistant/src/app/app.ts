@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ChatPanel } from './chat/chat-panel';
 import { DEMO_MODE } from './conversation/claude';
-import bridge from './theater/examples/bridge.fountain';
+import { EXAMPLES } from './examples/examples';
 import { Theater } from './theater/theater';
 
 @Component({
@@ -70,5 +70,5 @@ import { Theater } from './theater/theater';
 })
 export class App {
   protected readonly demo = inject(DEMO_MODE);
-  protected readonly script = signal(bridge);
+  protected readonly script = signal(EXAMPLES[0].source);
 }
