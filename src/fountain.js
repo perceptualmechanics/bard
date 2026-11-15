@@ -106,7 +106,7 @@ function stripComments(source) {
   return { text, lineOf };
 }
 
-/** @returns {{ meta: object|null, start: number }} start is the first body line's index */
+/** @returns {{ meta: Record<string,string>|null, start: number }} start is the first body line's index */
 function extractTitlePage(lines) {
   const meta = {};
   let i = 0;
@@ -148,7 +148,7 @@ function splitBlocks(lines, lineOf, start) {
 /**
  * Parse a Fountain-subset script into bard.js's native scene shape.
  * @param {string} source
- * @returns {{ meta: object|null, scenes: {slug:string,cast:string[],events:object[]}[],
+ * @returns {{ meta: Record<string,string>|null, scenes: {slug:string,cast:string[],events:object[]}[],
  *             castNames: Record<string,string>, diagnostics: Diagnostic[] }}
  */
 export function parseFountainScript(source) {
