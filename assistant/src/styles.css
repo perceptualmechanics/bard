@@ -12,6 +12,17 @@
   --focus: #1d4e89;
   --danger: #a1261b;
 
+  /* The stage, and one colour per figure. Each cast colour measures 5.25:1
+     or better against --stage-bg, in this theme and the dark one. */
+  --stage-bg: #f3f1ec;
+  --stage-fg: #1c1b19;
+  --cast-1: #1d4e89;
+  --cast-2: #1f6b43;
+  --cast-3: #9a3412;
+  --cast-4: #6b3fa0;
+  --cast-5: #8a5a00;
+  --cast-6: #9d174d;
+
   --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
@@ -36,6 +47,14 @@
     --accent-text: #0d1a2b;
     --focus: #8db8ec;
     --danger: #f08a7e;
+    --stage-bg: #121211;
+    --stage-fg: #ecebe7;
+    --cast-1: #8db8ec;
+    --cast-2: #7fd1a3;
+    --cast-3: #f4a27a;
+    --cast-4: #c4a8f0;
+    --cast-5: #e6c05c;
+    --cast-6: #f29bbd;
   }
 }
 
@@ -70,4 +89,19 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* bard.js's renderer injects its own transitions and a talking pulse, and
+   doesn't yet honour reduced motion (docs/engine-gaps.md). Each selector here
+   is the renderer's own, prefixed with app-theater so it outranks it. */
+@media (prefers-reduced-motion: reduce) {
+  app-theater .bard-actor,
+  app-theater .bard-bubble,
+  app-theater .bard-actor pre.bard-mask,
+  app-theater .bard-actor pre.bard-archetype {
+    transition: none;
+  }
+  app-theater .bard-actor.talking pre.bard-mask {
+    animation: none;
+  }
 }

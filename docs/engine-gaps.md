@@ -29,6 +29,11 @@ and note everything else here.
   nothing in a script can slow a beat ("slow the hesitation"). Both belong
   with the staging-notes work: pacing is a staging note, and the duration
   rule should be exported once for the player and the app.
+- **The renderer ignores reduced motion.** `DomRenderer` injects
+  transitions and a talking pulse with no `prefers-reduced-motion` rule. The
+  app turns them off from its own stylesheet, matching the renderer's
+  selectors, so it breaks if those selectors change. One media query in the
+  renderer would replace it.
 - **The renderer sizes to the window.** `DomRenderer`'s `clamp(…vw)` sizes
   follow the viewport, not the element it's mounted in, so figures in a pane
   scale with the whole window. Container query units (`cqi`) would fix it.

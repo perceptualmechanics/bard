@@ -26,7 +26,10 @@
             ],
             "styles": [
               "src/styles.css"
-            ]
+            ],
+            "loader": {
+              ".fountain": "text"
+            }
           },
           "configurations": {
             "production": {

@@ -1,0 +1,115 @@
+import { Component, ElementRef, afterRenderEffect, computed, input, signal, viewChild } from '@angular/core';
+import { Player, compileFountainScript } from 'bardjs';
+import { DomRenderer } from 'bardjs/renderers/dom';
+import { castFrom } from './cast';
+
+@Component({
+  selector: 'app-theater',
+  template: `
+    <h2 class="visually-hidden">Theater</h2>
+    <p class="summary">
+      @if (title()) {
+        <strong>{{ title() }}</strong> ·
+      }
+      {{ figures() }} {{ figures() === 1 ? 'figure' : 'figures' }}, {{ beats() }} beats
+    </p>
+
+    <!-- The renderer marks its stage aria-hidden and speaks each beat through
+         its own polite live region, so this frame needs no label of its own. -->
+    <div #stage class="stage"></div>
+
+    <div class="controls" role="group" aria-label="Playback">
+      <button type="button" (click)="step('prev')" [disabled]="beat() <= 1">Previous</button>
+      <button type="button" (click)="toggle()">{{ playing() ? 'Pause' : 'Play' }}</button>
+      <button type="button" (click)="step('next')" [disabled]="beat() >= beats()">Next</button>
+      <button type="button" class="secondary" (click)="restart()">Restart</button>
+      <span class="position">Beat {{ beat() }} of {{ beats() }}</span>
+    </div>
+  `,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+      min-height: 0;
+    }
+    .summary {
+      margin: 0;
+      color: var(--text-muted);
+    }
+    .stage {
+      flex: 1;
+      min-height: 16rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: var(--space-4);
+      padding: var(--space-6) var(--space-4);
+      background: var(--stage-bg);
+      color: var(--stage-fg);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .position {
+      margin-inline-start: auto;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+  `,
+})
+export class Theater {
+  /** Fountain source. A new value re-stages from the first beat. */
+  readonly script = input.required<string>();
+
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly compiled = computed(() => compileFountainScript(this.script()));
+  private player: Player | null = null;
+
+  protected readonly title = computed(() => this.compiled().meta?.['title'] ?? '');
+  protected readonly figures = computed(() => Object.keys(this.compiled().castNames).length);
+  protected readonly beats = computed(() => this.compiled().timeline.length);
+  protected readonly beat = signal(0);
+  protected readonly playing = signal(false);
+
+  constructor() {
+    afterRenderEffect(onCleanup => {
+      const script = this.compiled();
+      const player = new Player(script, new DomRenderer({ cast: castFrom(script.castNames) }), {
+        onAdvance: ({ index }) => this.beat.set(index + 1),
+        onEnd: () => this.playing.set(false),
+      });
+      player.mount(this.stage().nativeElement);
+      // With reduced motion the scene waits on the first beat for the person
+      // to step or press Play, instead of advancing on its own.
+      player.restart(script, { autoplay: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+      this.player = player;
+      this.playing.set(player.playing);
+      onCleanup(() => {
+        player.dispose();
+        if (this.player === player) this.player = null;
+      });
+    });
+  }
+
+  protected toggle(): void {
+    this.player?.toggle();
+    this.playing.set(this.player?.playing ?? false);
+  }
+
+  protected step(direction: 'prev' | 'next'): void {
+    this.player?.pause()[direction]();
+    this.playing.set(false);
+  }
+
+  protected restart(): void {
+    if (!this.player) return;
+    this.player.restart(undefined, { autoplay: this.playing() });
+    this.playing.set(this.player.playing);
+  }
+}
