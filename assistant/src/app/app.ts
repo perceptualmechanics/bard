@@ -2,11 +2,12 @@ import { Component, inject } from '@angular/core';
 import { ChatPanel } from './chat/chat-panel';
 import { DEMO_MODE } from './conversation/claude';
 import { ScriptStore } from './stage/script.store';
+import { VersionList } from './stage/version-list';
 import { Theater } from './theater/theater';
 
 @Component({
   selector: 'app-root',
-  imports: [ChatPanel, Theater],
+  imports: [ChatPanel, Theater, VersionList],
   template: `
     <header>
       <h1>bard.js Script Assistant</h1>
@@ -21,7 +22,9 @@ import { Theater } from './theater/theater';
         [script]="scripts.showing()"
         [previewing]="scripts.preview() !== null"
         (endPreview)="scripts.endPreview()"
-      />
+      >
+        <app-version-list />
+      </app-theater>
     </main>
   `,
   styles: `

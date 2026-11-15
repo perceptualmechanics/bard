@@ -37,6 +37,7 @@ import { ScriptPanel } from './script-panel';
     </div>
 
     <app-script-panel [source]="script()" [diagnostics]="compiled().diagnostics" [title]="title()" />
+    <ng-content />
   `,
   styles: `
     :host {
