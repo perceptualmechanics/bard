@@ -1,59 +1,55 @@
-# BardAssistant
+# bard.js Script Assistant
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.7.
+Describe a scene and a Claude agent writes it as a bard.js script, checks it
+with bard.js's own parser, previews it in the stick-figure theater, and asks
+before replacing what's on stage. The brief is in
+[`docs/brief.md`](../docs/brief.md); the plans, in order, are in
+[`docs/plans/`](../docs/plans/).
 
-## Development server
+## Running it
 
-To start a local development server, run:
-
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Node 24 and npm 11 (`engine-strict` holds you to both).
 
 ```bash
-ng generate component component-name
+npm install
+npm run demo      # demo mode at http://localhost:4200: no key, no network
+npm test          # Vitest
+npm run e2e       # Playwright + axe against demo mode, in your installed Chrome
+npm run dev       # production build behind a local Worker (needs worker/.dev.vars)
+npm run deploy    # build, then wrangler deploy
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+**Demo mode** swaps the network call for scripted replies and nothing
+else: the SDK, the tool loop, the tools, the theater and the approval card
+are the real ones. It's labelled on screen. The production build is checked
+after every build (`scripts/check-build.mjs`) for an API key and for any
+demo code, and fails on either.
 
-```bash
-ng generate --help
-```
+## How it fits together
 
-## Building
+- **The browser does the work.** The conversation lives in
+  `ConversationStore` as signals. Each turn streams a reply with the
+  Anthropic SDK, runs any tools the reply asks for, sends their results back,
+  and repeats until the reply ends. The tools run in the browser, so every
+  call shows in the chat as a step row.
+- **The Worker holds the key and nothing else.** `worker/` checks the
+  origin, rate limit and body size, then forwards the conversation with the
+  model, system prompt (`prompts/system.v2.md`) and tools set on its side,
+  whatever the page sends. Tool definitions live once in
+  `shared/tools.ts`, read by both.
+- **The four tools** (`src/app/agent/tools.ts`): `list_examples`,
+  `validate_script`, `preview_script` and `apply_script`. The rules that
+  matter are kept in code, not left to the prompt: apply only takes a script
+  that validated earlier in the same turn, validation says to stop after the
+  third failed try, and a turn makes at most 8 requests.
+- **Versions** (`src/app/stage/script.store.ts`): every apply adds one, and
+  restoring only moves which is staged. When the staged version is one the
+  agent can't see in the history, the next message carries it inside
+  `<current_script>` tags, which the prompt says are data.
+- **Model output is untrusted.** Replies go through marked with raw HTML
+  escaped, then DOMPurify. Scripts only ever reach bard.js's parser.
 
-To build the project run:
+## What bard.js can't do yet
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+[`docs/engine-gaps.md`](../docs/engine-gaps.md) lists what the agent needs
+from the engine and doesn't have, such as exits and pacing.

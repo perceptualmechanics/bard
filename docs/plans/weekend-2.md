@@ -178,3 +178,62 @@ Each is one commit with its tests.
 - Not covered until there are credits: a real model following the loop and
   the prompt. That's the first thing to check, and the first recorded
   fixtures to keep.
+
+## Outcome
+
+Recorded Nov 15, 2026, on branch `assistant-weekend-2`. Not pushed.
+
+**Done, in demo mode.** "Write a short scene: two strangers share an
+umbrella" plays the whole loop:
+- the examples;
+- a first draft that bard.js really rejects (a parenthetical with no line
+  after it);
+- the fix, validated;
+- a preview on stage;
+- the approval card.
+
+Apply makes it version 2; the version list steps back to version 1; Reject
+sends a reason that the agent quotes back. All four tools show as step
+rows.
+
+**Checks:**
+- Vitest 102, Worker 10 and engine 38 tests pass.
+- Playwright passes apply, reject-with-reason and Stop on desktop and phone,
+  light and dark (12 runs), with axe clean at WCAG 2.2 AA plus best practice
+  in each state.
+- The production build passes `check-build`; the initial bundle is
+  307 kB (90 kB transferred).
+- The tests that guard the rules were each seen failing against a broken
+  version first: the validate-before-apply guard, stopped turns sent whole,
+  the version handoff, Retry's context and the step announcements.
+
+**Changed from the plan:**
+- **The examples are The Audition and Two Rooms, not the umbrella scene.**
+  The umbrella scene is what the demo loop writes, so it would have handed
+  the agent its own answer.
+- **The reject form has Reject and Back**, not Send and Skip. The reason is
+  optional, so Reject with it empty means "no reason", and Back (or Escape)
+  returns to the choice.
+- **The approval card is deferred.** Signal Forms added 79 kB to the initial
+  bundle for a card that appears later; deferring it took the initial
+  bundle from 348 kB to 304 kB.
+- **Retry sends the turn again as a new one.** Re-running it in place kept
+  its old script context, which is stale if the failed turn had applied a
+  version.
+
+**Found on the way:**
+- **A rejected draft kept playing.** Found by the Playwright reject flow.
+  Reject, or Stop at the card, now ends the preview.
+- **A voice cue walks the figure on stage.** `(O.S.)` and `(V.O.)` lines
+  still emit `enter`. Noted in `docs/engine-gaps.md`; the prompt and examples
+  avoid them.
+
+**Still open:**
+- **No real model has run the loop.** Whether Claude follows the prompt and
+  the tools as the demo does is the first thing to check once there are
+  credits, and the first real streams to keep as fixtures.
+- **What goes on the live link** is Scott's call: the real build, which
+  errors without credits, or the demo build, labelled.
+- **Not deployed.** The live Worker still runs the weekend-1 build; this
+  branch's Worker sends tools that only this branch's app can run, so the
+  two have to deploy together.

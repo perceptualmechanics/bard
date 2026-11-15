@@ -199,3 +199,22 @@ comes in weekend 3.
 - The API key, entered by you with `wrangler secret put ANTHROPIC_API_KEY`
   (I never see it), and a monthly spend limit set in the Anthropic console
 - Whether the engine non-goal still holds, given the gaps above
+
+## Outcome
+
+Recorded Nov 15, 2026.
+
+- **Deployed** at `bard-assistant.perceptualmechanics.workers.dev`: one
+  Worker serving the app and the proxy. Checked live: the page answers 200,
+  a foreign origin gets 403, and GET gets 405.
+- **Not seen working against Claude.** A real message reaches Anthropic and
+  comes back 400, "credit balance is too low"; nothing was billed. Scott
+  chose not to buy credits yet, so the live streaming check is still open.
+- **The key can't be found in the bundle.** `check-build` scans every built
+  file after each build; it was seen failing on a planted key and on an
+  empty folder before it was trusted.
+- **Demo mode** (`docs/plans/demo-mode.md`) was added so the app works
+  locally with no key: streaming, Stop and the error path, through the real
+  SDK and store. The script panel and suggested prompts came with it.
+- **Checked:** axe clean at WCAG 2.2 AA plus best practice on desktop and
+  phone, light and dark; reduced motion holds the first beat.
