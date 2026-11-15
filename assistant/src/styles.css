@@ -1,0 +1,73 @@
+/* Tokens. The stage keeps the engine's own monospace, so the app's type is a
+   quiet sans that doesn't compete with the ASCII figures. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfaf7;
+  --surface: #ffffff;
+  --text: #1c1b19;
+  --text-muted: #5c5a55;
+  --border: #d8d5ce;
+  --accent: #1d4e89;
+  --accent-text: #ffffff;
+  --focus: #1d4e89;
+  --danger: #a1261b;
+
+  --font-ui: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius: 0.5rem;
+  /* WCAG 2.2 target size (2.5.8) asks for 24px; 44px is the comfortable touch size. */
+  --target: 2.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141412;
+    --surface: #1d1c1a;
+    --text: #ecebe7;
+    --text-muted: #a8a59e;
+    --border: #3a3935;
+    --accent: #8db8ec;
+    --accent-text: #0d1a2b;
+    --focus: #8db8ec;
+    --danger: #f08a7e;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
