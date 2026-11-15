@@ -2,9 +2,11 @@ import { Component, ElementRef, afterRenderEffect, computed, input, signal, view
 import { Player, compileFountainScript } from 'bardjs';
 import { DomRenderer } from 'bardjs/renderers/dom';
 import { castFrom } from './cast';
+import { ScriptPanel } from './script-panel';
 
 @Component({
   selector: 'app-theater',
+  imports: [ScriptPanel],
   template: `
     <h2 class="visually-hidden">Theater</h2>
     <p class="summary">
@@ -25,6 +27,8 @@ import { castFrom } from './cast';
       <button type="button" class="secondary" (click)="restart()">Restart</button>
       <span class="position">Beat {{ beat() }} of {{ beats() }}</span>
     </div>
+
+    <app-script-panel [source]="script()" [diagnostics]="compiled().diagnostics" [title]="title()" />
   `,
   styles: `
     :host {
@@ -32,14 +36,24 @@ import { castFrom } from './cast';
       flex-direction: column;
       gap: var(--space-3);
       min-height: 0;
+      /* Scrolls when the open script panel needs the room, rather than
+         squeezing the stage. The padding keeps focus outlines (2px plus a
+         2px offset) from being clipped by the scroll edge. */
+      overflow-y: auto;
+      padding: var(--space-1);
     }
     .summary {
       margin: 0;
       color: var(--text-muted);
     }
+    /* Speech bubbles sit above the figures, outside the layout, so the stage
+       can't grow to fit them. 22rem is the tallest beat of The Bridge at the
+       renderer's largest sizes (21.5rem measured, padding included), where
+       every speech fits on one bubble line. Each extra wrapped line needs
+       about 1.27rem more (docs/engine-gaps.md). */
     .stage {
-      flex: 1;
-      min-height: 16rem;
+      flex: 1 0 auto;
+      min-height: 22rem;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -68,7 +82,7 @@ export class Theater {
   readonly script = input.required<string>();
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
-  private readonly compiled = computed(() => compileFountainScript(this.script()));
+  protected readonly compiled = computed(() => compileFountainScript(this.script()));
   private player: Player | null = null;
 
   protected readonly title = computed(() => this.compiled().meta?.['title'] ?? '');
