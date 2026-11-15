@@ -1,0 +1,175 @@
+import { Component, ElementRef, ViewEncapsulation, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ConversationStore } from '../conversation/conversation.store';
+import { MarkdownPipe } from './markdown.pipe';
+
+@Component({
+  selector: 'app-chat-panel',
+  imports: [MarkdownPipe],
+  encapsulation: ViewEncapsulation.None,
+  template: `
+    <h2 class="visually-hidden">Conversation</h2>
+
+    @if (store.messages().length) {
+      <ol class="messages">
+        @for (message of store.messages(); track message.id) {
+          <li [class]="message.role">
+            <span class="visually-hidden">{{ message.role === 'user' ? 'You said:' : 'Claude said:' }}</span>
+            @if (message.role === 'user') {
+              <p>{{ message.text }}</p>
+            } @else {
+              <div class="reply" [innerHTML]="message.text | markdown"></div>
+              @switch (message.status) {
+                @case ('streaming') {
+                  @if (!message.text) {
+                    <p class="note">Thinking…</p>
+                  }
+                }
+                @case ('stopped') {
+                  <p class="note">Stopped.</p>
+                }
+                @case ('error') {
+                  <p class="note error">{{ message.error }}</p>
+                  @if ($last && store.canRetry()) {
+                    <button type="button" class="secondary" (click)="store.retry()">Retry</button>
+                  }
+                }
+              }
+            }
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="empty">Describe a scene, or ask about the one on stage.</p>
+    }
+
+    <form (submit)="submit($event)">
+      <label for="prompt" class="visually-hidden">Message Claude</label>
+      <textarea
+        #prompt
+        id="prompt"
+        rows="3"
+        aria-describedby="prompt-hint"
+        [value]="draft()"
+        (input)="draft.set(prompt.value)"
+        (keydown.enter)="onEnter($event)"
+      ></textarea>
+      <p id="prompt-hint" class="hint">Enter sends. Shift+Enter adds a line.</p>
+      @if (store.busy()) {
+        <button type="button" (click)="store.stop()">Stop</button>
+      } @else {
+        <button type="submit">Send</button>
+      }
+    </form>
+
+    <div class="visually-hidden" aria-live="polite" aria-atomic="true">{{ store.announcement() }}</div>
+  `,
+  styles: `
+    /* Unencapsulated so the rendered Markdown inside .reply can be styled;
+       every rule is scoped under the component's own tag instead. */
+    app-chat-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      gap: var(--space-3);
+    }
+    app-chat-panel .messages {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+    app-chat-panel .messages > li {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius);
+      max-width: 90%;
+      overflow-wrap: anywhere;
+    }
+    app-chat-panel li.user {
+      align-self: end;
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    app-chat-panel li.assistant {
+      align-self: start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    app-chat-panel :is(li > p, .reply p, .reply ul, .reply ol, .reply pre, .reply blockquote) {
+      margin: 0 0 var(--space-2);
+    }
+    app-chat-panel .reply pre {
+      font-family: var(--font-mono);
+      overflow-x: auto;
+    }
+    app-chat-panel .reply a {
+      color: var(--accent);
+    }
+    app-chat-panel .note {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    app-chat-panel .note.error {
+      color: var(--danger);
+      font-style: normal;
+    }
+    app-chat-panel .empty {
+      flex: 1;
+      margin: 0;
+      color: var(--text-muted);
+    }
+    app-chat-panel form {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: var(--space-1) var(--space-2);
+      align-items: end;
+    }
+    app-chat-panel textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-2) var(--space-3);
+      resize: vertical;
+      min-height: var(--target);
+    }
+    app-chat-panel .hint {
+      grid-column: 1;
+      margin: 0;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+    app-chat-panel form > button {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  `,
+})
+export class ChatPanel {
+  protected readonly store = inject(ConversationStore);
+  protected readonly draft = signal('');
+  private readonly prompt = viewChild.required<ElementRef<HTMLTextAreaElement>>('prompt');
+
+  constructor() {
+    afterNextRender(() => this.prompt().nativeElement.focus());
+  }
+
+  protected onEnter(event: Event): void {
+    const key = event as KeyboardEvent;
+    // Shift+Enter is a new line, and Enter while an IME is composing confirms a character.
+    if (key.shiftKey || key.isComposing) return;
+    key.preventDefault();
+    this.submit();
+  }
+
+  protected submit(event?: Event): void {
+    event?.preventDefault();
+    if (this.store.busy() || !this.draft().trim()) return;
+    this.store.send(this.draft());
+    this.draft.set('');
+  }
+}
