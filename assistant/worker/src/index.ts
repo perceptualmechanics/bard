@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
-import systemPrompt from '../../prompts/system.v1.md';
+import systemPrompt from '../../prompts/system.v2.md';
 import { EFFORT, FALLBACK_BETA, MAX_TOKENS, MODEL, PROXY_BASE } from '../../shared/model';
+import { TOOLS } from '../../shared/tools';
 import { MAX_BODY_BYTES } from './limits';
 
 export interface Env {
@@ -86,8 +87,8 @@ export default {
       return apiError(500, 'api_error', 'The proxy has no API key configured.');
     }
 
-    // Only the conversation comes from the page. Model, system prompt and
-    // limits are set here, so the key can't be repurposed as a general
+    // Only the conversation comes from the page. Model, system prompt, tools
+    // and limits are set here, so the key can't be repurposed as a general
     // Claude endpoint by sending different ones.
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
     try {
@@ -97,6 +98,7 @@ export default {
             model: MODEL,
             max_tokens: MAX_TOKENS,
             system: systemPrompt,
+            tools: TOOLS,
             messages,
             output_config: { effort: EFFORT },
             betas: [FALLBACK_BETA],
