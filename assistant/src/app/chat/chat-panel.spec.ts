@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChatMessage, ConversationStore } from '../conversation/conversation.store';
 import { ChatPanel } from './chat-panel';
+import { SUGGESTED_PROMPTS } from './suggestions';
 
 function stubStore() {
   const messages = signal<ChatMessage[]>([]);
@@ -99,6 +100,24 @@ describe('ChatPanel', () => {
     expect(reply.querySelector('strong')?.textContent).toBe('Bold');
     expect(reply.querySelector('a')?.getAttribute('href')).toBe('https://fountain.io');
     expect(reply.textContent).toContain('Claude said:');
+  });
+
+  it('offers the suggested prompts as buttons that send, until the conversation starts', async () => {
+    const { el, sent, messages, fixture } = await render();
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>('.suggestions button')];
+    expect(buttons.map(b => b.textContent?.trim())).toEqual([...SUGGESTED_PROMPTS]);
+    expect(el.querySelector('.suggestions')?.getAttribute('aria-labelledby')).toBe('suggestions-label');
+    buttons[1].click();
+    expect(sent).toEqual([SUGGESTED_PROMPTS[1]]);
+
+    messages.set([{ id: 0, role: 'user', text: SUGGESTED_PROMPTS[1], status: 'complete' }]);
+    await fixture.whenStable();
+    expect(el.querySelector('.suggestions')).toBeNull();
+  });
+
+  it('does not promise that Claude can see the scene on stage', async () => {
+    const { el } = await render();
+    expect(el.textContent).not.toMatch(/on stage/i);
   });
 
   it('announces through one polite live region', async () => {

@@ -1,6 +1,7 @@
 import { Component, ElementRef, ViewEncapsulation, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { ConversationStore } from '../conversation/conversation.store';
 import { MarkdownPipe } from './markdown.pipe';
+import { SUGGESTED_PROMPTS } from './suggestions';
 
 @Component({
   selector: 'app-chat-panel',
@@ -39,7 +40,14 @@ import { MarkdownPipe } from './markdown.pipe';
         }
       </ol>
     } @else {
-      <p class="empty">Describe a scene, or ask about the one on stage.</p>
+      <div class="empty">
+        <p id="suggestions-label">Describe a scene, or ask how bard.js stages one. Or start with:</p>
+        <ul class="suggestions" aria-labelledby="suggestions-label">
+          @for (prompt of suggestions; track prompt) {
+            <li><button type="button" class="secondary" (click)="store.send(prompt)">{{ prompt }}</button></li>
+          }
+        </ul>
+      </div>
     }
 
     <form (submit)="submit($event)">
@@ -118,8 +126,22 @@ import { MarkdownPipe } from './markdown.pipe';
     }
     app-chat-panel .empty {
       flex: 1;
-      margin: 0;
       color: var(--text-muted);
+    }
+    app-chat-panel .empty p {
+      margin: 0 0 var(--space-3);
+    }
+    app-chat-panel .suggestions {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: start;
+      gap: var(--space-2);
+    }
+    app-chat-panel .suggestions button {
+      text-align: start;
     }
     app-chat-panel form {
       display: grid;
@@ -151,6 +173,7 @@ import { MarkdownPipe } from './markdown.pipe';
 })
 export class ChatPanel {
   protected readonly store = inject(ConversationStore);
+  protected readonly suggestions = SUGGESTED_PROMPTS;
   protected readonly draft = signal('');
   private readonly prompt = viewChild.required<ElementRef<HTMLTextAreaElement>>('prompt');
 
