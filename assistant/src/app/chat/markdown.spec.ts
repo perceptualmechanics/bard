@@ -38,6 +38,11 @@ describe('renderMarkdown', () => {
     expect(links[0].getAttribute('target')).toBe('_blank');
   });
 
+  it('makes code blocks focusable, since they scroll sideways', () => {
+    const el = container(renderMarkdown('```\nINT. BAR\n```'));
+    expect(el.querySelector('pre')?.getAttribute('tabindex')).toBe('0');
+  });
+
   it('removes h1 and h2, which belong to the page outline, and keeps their text', () => {
     const el = container(renderMarkdown('# Big\n\n### Small'));
     expect(el.querySelector('h1')).toBeNull();

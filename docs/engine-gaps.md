@@ -38,6 +38,10 @@ and note everything else here.
   `opacity: .6`, which fails WCAG contrast on a light stage (axe,
   2026-11-15). The app sets a measured muted colour instead. The renderer
   should take a colour, not fade whatever it inherits.
+- **Speech bubbles are out of flow.** `DomRenderer` positions each bubble
+  absolutely above its figure, so the stage can't grow to fit it. The app
+  gives the stage a measured 22rem floor, which fits one-line speeches at
+  the largest sizes. A long speech wraps and clips at the top.
 - **The renderer sizes to the window.** `DomRenderer`'s `clamp(…vw)` sizes
   follow the viewport, not the element it's mounted in, so figures in a pane
   scale with the whole window. Container query units (`cqi`) would fix it.

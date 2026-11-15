@@ -16,11 +16,17 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-// Its own instance, so the link hook below doesn't leak into any other use of
+// Its own instance, so the hooks below don't leak into any other use of
 // DOMPurify on the page.
 const purify = createDOMPurify(window);
 
 purify.addHook('afterSanitizeAttributes', node => {
+  // A code block scrolls sideways, so it has to take focus for keyboard users
+  // to scroll it (WCAG 2.1.1; axe's scrollable-region-focusable).
+  if (node.tagName === 'PRE') {
+    node.setAttribute('tabindex', '0');
+    return;
+  }
   if (node.tagName !== 'A') return;
   const href = node.getAttribute('href') ?? '';
   if (!/^https?:\/\//i.test(href)) {

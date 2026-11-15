@@ -102,6 +102,13 @@ describe('ChatPanel', () => {
     expect(reply.textContent).toContain('Claude said:');
   });
 
+  it("keeps a code block focusable through Angular's own sanitizer", async () => {
+    const { el, messages, fixture } = await render();
+    messages.set([{ id: 0, role: 'assistant', text: '```\nINT. BAR\n```', status: 'complete' }]);
+    await fixture.whenStable();
+    expect(el.querySelector('.reply pre')?.getAttribute('tabindex')).toBe('0');
+  });
+
   it('offers the suggested prompts as buttons that send, until the conversation starts', async () => {
     const { el, sent, messages, fixture } = await render();
     const buttons = [...el.querySelectorAll<HTMLButtonElement>('.suggestions button')];
