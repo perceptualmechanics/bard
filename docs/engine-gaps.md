@@ -34,6 +34,10 @@ and note everything else here.
   app turns them off from its own stylesheet, matching the renderer's
   selectors, so it breaks if those selectors change. One media query in the
   renderer would replace it.
+- **The renderer dims text with opacity.** Names under the figures are
+  `opacity: .6`, which fails WCAG contrast on a light stage (axe,
+  2026-11-15). The app sets a measured muted colour instead. The renderer
+  should take a colour, not fade whatever it inherits.
 - **The renderer sizes to the window.** `DomRenderer`'s `clamp(…vw)` sizes
   follow the viewport, not the element it's mounted in, so figures in a pane
   scale with the whole window. Container query units (`cqi`) would fix it.

@@ -123,6 +123,21 @@ describe('ConversationStore', () => {
     expect(sent[1].messages).toEqual([{ role: 'user', content: 'Hello.' }]);
   });
 
+  it('tells overloaded apart from other server errors', async () => {
+    const failing = (status: number) => () =>
+      new Response(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'x' } }), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      });
+    const { store } = setup([failing(529), failing(500)]);
+    store.send('One.');
+    await until(() => !store.busy());
+    expect(store.messages().at(-1)?.error).toBe('Claude is busy right now. Retry in a moment.');
+    store.send('Two.');
+    await until(() => !store.busy());
+    expect(store.messages().at(-1)?.error).toBe("Claude couldn't answer just now. Retry in a moment.");
+  });
+
   it('says the connection dropped when the network fails', async () => {
     const { store } = setup([
       () => {

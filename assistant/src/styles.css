@@ -16,6 +16,7 @@
      or better against --stage-bg, in this theme and the dark one. */
   --stage-bg: #f3f1ec;
   --stage-fg: #1c1b19;
+  --stage-muted: #5c5a55; /* 6.10:1 on --stage-bg */
   --cast-1: #1d4e89;
   --cast-2: #1f6b43;
   --cast-3: #9a3412;
@@ -49,6 +50,7 @@
     --danger: #f08a7e;
     --stage-bg: #121211;
     --stage-fg: #ecebe7;
+    --stage-muted: #a8a59e; /* 7.62:1 on --stage-bg */
     --cast-1: #8db8ec;
     --cast-2: #7fd1a3;
     --cast-3: #f4a27a;
@@ -89,6 +91,13 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The renderer dims names with opacity: .6, which fails contrast on a light
+   stage (docs/engine-gaps.md). A muted colour that passes, at full opacity. */
+app-theater .bard-name {
+  opacity: 1;
+  color: var(--stage-muted);
 }
 
 /* bard.js's renderer injects its own transitions and a talking pulse, and

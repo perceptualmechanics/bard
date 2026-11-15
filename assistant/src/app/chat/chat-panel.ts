@@ -155,7 +155,9 @@ export class ChatPanel {
   private readonly prompt = viewChild.required<ElementRef<HTMLTextAreaElement>>('prompt');
 
   constructor() {
-    afterNextRender(() => this.prompt().nativeElement.focus());
+    // preventScroll: on a phone the box sits below the stage, and the page
+    // should open on the scene, not scrolled past it.
+    afterNextRender(() => this.prompt().nativeElement.focus({ preventScroll: true }));
   }
 
   protected onEnter(event: Event): void {

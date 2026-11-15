@@ -26,7 +26,8 @@ export function describeError(err: unknown, sdk: Sdk): string {
   if (err instanceof sdk.APIConnectionError) return 'The connection dropped. Retry to send it again.';
   if (err instanceof sdk.APIError) {
     if (err.status === 413) return 'This conversation is too long for the demo. Reload the page to start over.';
-    if (err.status !== undefined && err.status >= 500) return 'Claude is busy right now. Retry in a moment.';
+    if (err.status === 529) return 'Claude is busy right now. Retry in a moment.';
+    if (err.status !== undefined && err.status >= 500) return "Claude couldn't answer just now. Retry in a moment.";
   }
   return 'Something went wrong. Retry to send it again.';
 }
