@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { ChatPanel } from './chat/chat-panel';
+import { DEMO_MODE } from './conversation/claude';
 import bridge from './theater/examples/bridge.fountain';
 import { Theater } from './theater/theater';
 
@@ -10,6 +11,9 @@ import { Theater } from './theater/theater';
     <header>
       <h1>bard.js Script Assistant</h1>
       <p>Describe a scene and Claude helps you stage it. A demo, with usage limits.</p>
+      @if (demo) {
+        <p class="demo-note" role="note"><strong>Demo mode:</strong> replies are scripted, not from Claude.</p>
+      }
     </header>
     <main>
       <app-chat-panel />
@@ -33,6 +37,10 @@ import { Theater } from './theater/theater';
     header p {
       margin: 0;
       color: var(--text-muted);
+    }
+    header .demo-note {
+      margin-block-start: var(--space-2);
+      color: var(--text);
     }
     main {
       display: grid;
@@ -61,5 +69,6 @@ import { Theater } from './theater/theater';
   `,
 })
 export class App {
+  protected readonly demo = inject(DEMO_MODE);
   protected readonly script = signal(bridge);
 }

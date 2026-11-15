@@ -2,10 +2,13 @@ import { InjectionToken } from '@angular/core';
 import type Anthropic from '@anthropic-ai/sdk';
 import { PROXY_BASE } from '../../../shared/model';
 
-/** The fetch the client sends through. Tests swap in recorded streams. */
+/** The fetch the client sends through. Tests and demo mode swap in scripted streams. */
 export const CLAUDE_FETCH = new InjectionToken<typeof fetch>('CLAUDE_FETCH', {
   factory: () => globalThis.fetch.bind(globalThis),
 });
+
+/** True only in the demo build, where transport.demo.ts provides it. */
+export const DEMO_MODE = new InjectionToken<boolean>('DEMO_MODE', { factory: () => false });
 
 export type Sdk = typeof Anthropic;
 

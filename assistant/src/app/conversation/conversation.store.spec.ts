@@ -1,22 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { CLAUDE_FETCH } from './claude';
 import { ConversationStore } from './conversation.store';
+import { errorResponse, messageEnd, messageStart, textBlockStart, textDelta } from './sse';
 
-// Server-sent events in the Messages API's documented shape. Hand-written to
-// match it; the live smoke test in step 2 is where a real stream is recorded.
-const event = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
-const start = event('message_start', {
-  message: {
-    id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [],
-    stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 0 },
-  },
-});
-const blockStart = event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
-const delta = (text: string) => event('content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
-const end = (stop_reason = 'end_turn') =>
-  event('content_block_stop', { index: 0 }) +
-  event('message_delta', { delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: 5 } }) +
-  event('message_stop', {});
+const start = messageStart();
+const blockStart = textBlockStart();
+const delta = textDelta;
+const end = messageEnd;
 
 const sseResponse = (body: ReadableStream<Uint8Array> | string) =>
   new Response(body, { headers: { 'content-type': 'text/event-stream' } });
@@ -106,11 +96,7 @@ describe('ConversationStore', () => {
   });
 
   it('explains a rate limit, then Retry drops the failed turn and asks again', async () => {
-    const limited = () =>
-      new Response(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }), {
-        status: 429,
-        headers: { 'content-type': 'application/json', 'retry-after': '60' },
-      });
+    const limited = () => errorResponse(429, 'rate_limit_error', 'slow down', { 'retry-after': '60' });
     const { store, sent } = setup([limited, () => sseResponse(start + blockStart + delta('Here.') + end())]);
     store.send('Hello.');
     await until(() => !store.busy());
@@ -124,11 +110,7 @@ describe('ConversationStore', () => {
   });
 
   it('tells overloaded apart from other server errors', async () => {
-    const failing = (status: number) => () =>
-      new Response(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'x' } }), {
-        status,
-        headers: { 'content-type': 'application/json' },
-      });
+    const failing = (status: number) => () => errorResponse(status, 'api_error', 'x');
     const { store } = setup([failing(529), failing(500)]);
     store.send('One.');
     await until(() => !store.busy());
