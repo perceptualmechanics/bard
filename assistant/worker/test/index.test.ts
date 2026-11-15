@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worker, { MAX_BODY_BYTES, type Env } from '../src/index';
+import * as entry from '../src/index';
+import worker, { type Env } from '../src/index';
+import { MAX_BODY_BYTES } from '../src/limits';
 import { MAX_TOKENS, MODEL } from '../../shared/model';
 
 const ORIGIN = 'https://bard.example';
@@ -32,6 +34,12 @@ const sse = (chunks: string[]) =>
   new Response(new Blob(chunks).stream(), { headers: { 'Content-Type': 'text/event-stream', 'request-id': 'req_1' } });
 
 afterEach(() => vi.restoreAllMocks());
+
+describe('the module', () => {
+  it('exports only its handler, which is all workerd will start', () => {
+    expect(Object.keys(entry)).toEqual(['default']);
+  });
+});
 
 describe('the proxy', () => {
   it('adds the key and sets model, system and limits itself, ignoring the page', async () => {
@@ -124,6 +132,14 @@ describe('the proxy', () => {
     expect(res.status).toBe(429);
     expect(res.headers.get('retry-after')).toBe('60');
     expect(((await res.json()) as any).error.type).toBe('rate_limit_error');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('says so when no key is configured, instead of failing obscurely', async () => {
+    const calls = mockUpstream(() => sse([]));
+    const res = await worker.fetch(post(hello), { ...testEnv, ANTHROPIC_API_KEY: '' });
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as any).error.message).toMatch(/no API key/);
     expect(calls).toHaveLength(0);
   });
 

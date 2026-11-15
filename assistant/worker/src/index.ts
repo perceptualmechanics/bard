@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import systemPrompt from '../../prompts/system.v1.md';
 import { EFFORT, FALLBACK_BETA, MAX_TOKENS, MODEL, PROXY_BASE } from '../../shared/model';
+import { MAX_BODY_BYTES } from './limits';
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
@@ -10,13 +11,6 @@ export interface Env {
 }
 
 const MESSAGES_PATH = `${PROXY_BASE}/v1/messages`;
-
-/**
- * A long session with a few scripts in it is tens of kilobytes. The cap keeps
- * one request's input cost bounded (about 64k tokens at most) without ever
- * cutting off a real conversation.
- */
-export const MAX_BODY_BYTES = 256 * 1024;
 
 /** The Rate Limiting binding's window, which is what a 429 asks the page to wait. */
 const RATE_LIMIT_PERIOD_SECONDS = 60;
@@ -86,6 +80,10 @@ export default {
     }
     if (!isMessageList(messages)) {
       return apiError(400, 'invalid_request_error', 'The body needs a non-empty messages list.');
+    }
+
+    if (!env.ANTHROPIC_API_KEY) {
+      return apiError(500, 'api_error', 'The proxy has no API key configured.');
     }
 
     // Only the conversation comes from the page. Model, system prompt and
