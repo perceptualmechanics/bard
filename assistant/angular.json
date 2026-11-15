@@ -29,7 +29,10 @@
             ],
             "loader": {
               ".fountain": "text"
-            }
+            },
+            "allowedCommonJsDependencies": [
+              "standardwebhooks"
+            ]
           },
           "configurations": {
             "production": {

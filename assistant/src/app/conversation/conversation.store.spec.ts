@@ -96,6 +96,15 @@ describe('ConversationStore', () => {
     ]);
   });
 
+  it('Stop pressed before the request goes out still stops the turn', async () => {
+    const { store, sent } = setup([() => sseResponse(start + blockStart + delta('Too late.') + end())]);
+    store.send('Go.');
+    store.stop();
+    await until(() => !store.busy());
+    expect(store.messages().at(-1)).toMatchObject({ text: '', status: 'stopped' });
+    expect(sent).toHaveLength(0);
+  });
+
   it('explains a rate limit, then Retry drops the failed turn and asks again', async () => {
     const limited = () =>
       new Response(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }), {
