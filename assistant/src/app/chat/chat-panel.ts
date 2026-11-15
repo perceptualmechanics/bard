@@ -35,12 +35,16 @@ import { ToolStep } from './tool-step';
               }
             }
             @if ($last && store.pendingApproval(); as approval) {
-              <app-approval-card
-                [request]="approval"
-                (apply)="decide(() => store.approve())"
-                (reject)="decide(() => store.reject($event))"
-                (previewAgain)="scripts.startPreview(approval.script)"
-              />
+              <!-- Deferred: the card brings Signal Forms, which nothing else on
+                   first paint needs. -->
+              @defer (on immediate) {
+                <app-approval-card
+                  [request]="approval"
+                  (apply)="decide(() => store.approve())"
+                  (reject)="decide(() => store.reject($event))"
+                  (previewAgain)="scripts.startPreview(approval.script)"
+                />
+              }
             }
             @switch (turn.status) {
               @case ('streaming') {
