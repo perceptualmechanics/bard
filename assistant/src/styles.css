@@ -11,6 +11,7 @@
   --accent-text: #ffffff;
   --focus: #1d4e89;
   --danger: #a1261b;
+  --success: #1f6b43; /* 6.48:1 on --surface */
 
   /* The stage, and one colour per figure. Each cast colour measures 5.25:1
      or better against --stage-bg, in this theme and the dark one. */
@@ -48,6 +49,7 @@
     --accent-text: #0d1a2b;
     --focus: #8db8ec;
     --danger: #f08a7e;
+    --success: #7fd1a3; /* 9.37:1 on --surface */
     --stage-bg: #121211;
     --stage-fg: #ecebe7;
     --stage-muted: #a8a59e; /* 7.62:1 on --stage-bg */

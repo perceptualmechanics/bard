@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type Anthropic from '@anthropic-ai/sdk';
 import { MAX_TOKENS, MODEL } from '../../../shared/model';
+import { stepLabel } from '../agent/steps';
 import { type ApprovalRequest, type Decision, type ToolContext, type ToolOutcome, TurnTools, delimit } from '../agent/tools';
 import { EXAMPLES } from '../examples/examples';
 import { ScriptStore } from '../stage/script.store';
@@ -290,6 +291,7 @@ export class ConversationStore {
         reject(signal.reason);
       };
       signal.addEventListener('abort', onAbort, { once: true });
+      this.announcementState.set(`${stepLabel('apply_script', 'awaiting-approval')}.`);
       this.approvalState.set({
         ...request,
         decide: decision => {
@@ -337,6 +339,7 @@ export class ConversationStore {
         for (const use of toolUses(final.content)) {
           const outcome = await tools.run(use, turn.signal);
           this.patchExchange(id, index, e => ({ results: { ...e.results, [use.id]: outcome } }));
+          this.announcementState.set(`${stepLabel(use.name, 'done', outcome.result)}.`);
         }
       }
       this.patch(id, () => ({ status: 'complete' }));

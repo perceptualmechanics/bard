@@ -229,6 +229,7 @@ describe('ConversationStore', () => {
       ]);
       expect(scripts.preview()).toBe(SCENE);
       expect(store.busy()).toBe(true);
+      expect(store.announcement()).toBe('Waiting for your approval.');
 
       store.approve();
       await until(() => !store.busy());
@@ -312,6 +313,16 @@ describe('ConversationStore', () => {
         { role: 'assistant', content: "I'll check a draft." },
         { role: 'user', content: 'Never mind.' },
       ]);
+    });
+
+    it("announces each step's outcome in a short phrase, never the script", async () => {
+      const live = openStream();
+      const [first] = loop('');
+      const { store } = setup([first, live.respond]);
+      store.send('Write a scene.');
+      await until(() => store.announcement() === 'Valid: 2 figures, 4 beats.');
+      store.stop();
+      await until(() => !store.busy());
     });
 
     it('Stop while a tool call is still being written marks the step stopped', async () => {

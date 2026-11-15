@@ -1,11 +1,13 @@
 import { Component, ElementRef, ViewEncapsulation, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { ConversationStore } from '../conversation/conversation.store';
 import { MarkdownPipe } from './markdown.pipe';
+import { SegmentsPipe } from './segments.pipe';
 import { SUGGESTED_PROMPTS } from './suggestions';
+import { ToolStep } from './tool-step';
 
 @Component({
   selector: 'app-chat-panel',
-  imports: [MarkdownPipe],
+  imports: [MarkdownPipe, SegmentsPipe, ToolStep],
   encapsulation: ViewEncapsulation.None,
   template: `
     <h2 class="visually-hidden">Conversation</h2>
@@ -19,9 +21,15 @@ import { SUGGESTED_PROMPTS } from './suggestions';
           </li>
           <li class="assistant">
             <span class="visually-hidden">Claude said:</span>
-            @for (part of turn.parts; track $index) {
-              @if (part.kind === 'text') {
-                <div class="reply" [innerHTML]="part.text | markdown"></div>
+            @for (segment of turn.parts | segments; track $index) {
+              @if (segment.kind === 'text') {
+                <div class="reply" [innerHTML]="segment.text | markdown"></div>
+              } @else {
+                <ul class="steps" aria-label="Steps">
+                  @for (step of segment.steps; track step.id) {
+                    <li><app-tool-step [part]="step" /></li>
+                  }
+                </ul>
               }
             }
             @switch (turn.status) {
@@ -119,6 +127,11 @@ import { SUGGESTED_PROMPTS } from './suggestions';
     }
     app-chat-panel .reply a {
       color: var(--accent);
+    }
+    app-chat-panel .steps {
+      list-style: none;
+      margin: 0 0 var(--space-2);
+      padding: 0;
     }
     app-chat-panel .note {
       color: var(--text-muted);
