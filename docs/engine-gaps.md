@@ -20,6 +20,13 @@ and note everything else here.
   Fountain has no structured exit, so this needs a convention, such as an
   action line like `ANA exits.` read as a stage direction. That's a design
   call for the format, not a parser fix.
+- **A voice still walks on stage.** A cue marked `(V.O.)` or `(O.S.)` sets
+  `voice` on its line, but `parseFountainScript` emits `enter` for it like
+  any other line, so a phone voice from another room appears in this one.
+  The renderer already handles a voice with no figure on stage ("an offstage
+  voice with no figure to bubble from"); the parser never produces one.
+  Found writing the examples. Prompt v2 tells the agent not to use them for
+  someone who isn't there, and no example uses them.
 
 ## Later: bard.js v0.2, with the staging notes
 

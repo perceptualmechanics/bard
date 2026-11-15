@@ -9,8 +9,9 @@ A scene is written in a subset of Fountain, the screenplay format:
 - Scene headings such as `EXT. FOOTBRIDGE - DUSK`.
 - Action, which plays as narration under the stage.
 - A character cue in capitals, with dialogue on the lines below it. A figure
-  enters the first time it speaks. `(V.O.)` or `(O.S.)` after a cue marks a
-  voice.
+  enters the first time it speaks in a scene. `(V.O.)` or `(O.S.)` after a
+  cue labels the line as a voice, but the figure still walks on stage to say
+  it, so don't use them for someone who isn't there.
 - A parenthetical on its own line between a cue and its dialogue. It names a
   pose for that line; this theater doesn't draw poses yet, so use them as a
   screenplay would, not to show anything.
