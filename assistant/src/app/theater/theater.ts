@@ -1,4 +1,4 @@
-import { Component, ElementRef, afterRenderEffect, computed, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, input, output, signal, viewChild } from '@angular/core';
 import { Player, compileFountainScript } from 'bardjs';
 import { DomRenderer } from 'bardjs/renderers/dom';
 import { castFrom } from './cast';
@@ -16,13 +16,21 @@ import { ScriptPanel } from './script-panel';
       {{ figures() }} {{ figures() === 1 ? 'figure' : 'figures' }}, {{ beats() }} beats
     </p>
 
+    <!-- Always in the page, so screen readers hear it when a preview starts. -->
+    <div class="preview-bar" role="status">
+      @if (previewing()) {
+        <p>Previewing a draft. The current version is unchanged.</p>
+        <button type="button" class="secondary" (click)="backToCurrent()">Back to current</button>
+      }
+    </div>
+
     <!-- The renderer marks its stage aria-hidden and speaks each beat through
          its own polite live region, so this frame needs no label of its own. -->
     <div #stage class="stage"></div>
 
     <div class="controls" role="group" aria-label="Playback">
       <button type="button" (click)="step('prev')" [disabled]="beat() <= 1">Previous</button>
-      <button type="button" (click)="toggle()">{{ playing() ? 'Pause' : 'Play' }}</button>
+      <button #toggleButton type="button" (click)="toggle()">{{ playing() ? 'Pause' : 'Play' }}</button>
       <button type="button" (click)="step('next')" [disabled]="beat() >= beats()">Next</button>
       <button type="button" class="secondary" (click)="restart()">Restart</button>
       <span class="position">Beat {{ beat() }} of {{ beats() }}</span>
@@ -64,6 +72,18 @@ import { ScriptPanel } from './script-panel';
       border-radius: var(--radius);
       overflow: hidden;
     }
+    .preview-bar:not(:empty) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+      padding: var(--space-2) var(--space-3);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+    }
+    .preview-bar p {
+      margin: 0;
+    }
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -80,8 +100,12 @@ import { ScriptPanel } from './script-panel';
 export class Theater {
   /** Fountain source. A new value re-stages from the first beat. */
   readonly script = input.required<string>();
+  /** True while the script is an unapplied draft. */
+  readonly previewing = input(false);
+  readonly endPreview = output();
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
   protected readonly compiled = computed(() => compileFountainScript(this.script()));
   private player: Player | null = null;
 
@@ -109,6 +133,12 @@ export class Theater {
         if (this.player === player) this.player = null;
       });
     });
+  }
+
+  /** The button goes with the bar, so focus moves to the playback controls. */
+  protected backToCurrent(): void {
+    this.endPreview.emit();
+    this.toggleButton().nativeElement.focus();
   }
 
   protected toggle(): void {

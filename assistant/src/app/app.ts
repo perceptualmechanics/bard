@@ -1,7 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ChatPanel } from './chat/chat-panel';
 import { DEMO_MODE } from './conversation/claude';
-import { EXAMPLES } from './examples/examples';
+import { ScriptStore } from './stage/script.store';
 import { Theater } from './theater/theater';
 
 @Component({
@@ -17,7 +17,11 @@ import { Theater } from './theater/theater';
     </header>
     <main>
       <app-chat-panel />
-      <app-theater [script]="script()" />
+      <app-theater
+        [script]="scripts.showing()"
+        [previewing]="scripts.preview() !== null"
+        (endPreview)="scripts.endPreview()"
+      />
     </main>
   `,
   styles: `
@@ -70,5 +74,5 @@ import { Theater } from './theater/theater';
 })
 export class App {
   protected readonly demo = inject(DEMO_MODE);
-  protected readonly script = signal(EXAMPLES[0].source);
+  protected readonly scripts = inject(ScriptStore);
 }

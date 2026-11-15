@@ -6,10 +6,12 @@ import { Theater } from './theater';
 
 @Component({
   imports: [Theater],
-  template: `<app-theater [script]="script()" />`,
+  template: `<app-theater [script]="script()" [previewing]="previewing()" (endPreview)="ended = ended + 1" />`,
 })
 class Host {
   readonly script = signal(bridge);
+  readonly previewing = signal(false);
+  ended = 0;
 }
 
 /** jsdom has no matchMedia; this answers the one query the theater asks. */
@@ -111,5 +113,20 @@ describe('Theater', () => {
     const group = el.querySelector('[role="group"]')!;
     expect(group.getAttribute('aria-label')).toBe('Playback');
     expect(group.querySelectorAll('button').length).toBe(4);
+  });
+
+  it('marks a preview, and Back to current ends it with focus kept in the theater', async () => {
+    const { fixture, el, button } = render();
+    const bar = el.querySelector('.preview-bar')!;
+    expect(bar.getAttribute('role')).toBe('status');
+    expect(bar.textContent!.trim()).toBe('');
+
+    fixture.componentInstance.previewing.set(true);
+    fixture.detectChanges();
+    expect(bar.textContent).toContain('Previewing a draft.');
+    button('Back to current').focus();
+    button('Back to current').click();
+    expect(fixture.componentInstance.ended).toBe(1);
+    expect(document.activeElement).toBe(button('Pause'));
   });
 });
