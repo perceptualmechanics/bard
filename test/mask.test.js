@@ -95,3 +95,50 @@ test('Player never throws when a renderer implements neither onMask nor onUnmask
   });
   assert.deepEqual(calls, [['onLine', 'brian', 'Still fine.']]);
 });
+
+test('prev() and goTo() land with the masks worn at that point, as playing forward would have left them', () => {
+  const at = (sceneIndex, event) => ({ sceneIndex, event });
+  const script = {
+    scenes: [{ slug: 'A RITE' }, { slug: 'AFTER' }],
+    timeline: [
+      at(0, { type: 'enter', keys: ['brian', 'paul'] }),
+      at(0, { type: 'mask', key: 'brian', mask: 'trickster' }),
+      at(0, { type: 'line', key: 'brian', text: 'Masked.' }),
+      at(0, { type: 'mask', key: 'paul', mask: 'fool' }),
+      at(0, { type: 'unmask', key: 'brian' }),
+      at(0, { type: 'line', key: 'paul', text: 'Only me now.' }),
+      at(0, { type: 'exit', keys: ['paul'] }),
+      at(0, { type: 'enter', keys: ['paul'] }),
+      at(0, { type: 'line', key: 'paul', text: 'Back bare-faced.' }),
+      at(1, { type: 'enter', keys: ['brian'] }),
+      at(1, { type: 'line', key: 'brian', text: 'A new scene, no mask.' }),
+    ],
+  };
+  // Mirrors DomRenderer: a scene change clears the stage, an exit takes the
+  // figure and whatever it wore, a mask only lands on someone on stage.
+  let stage = [];
+  let masks = {};
+  const renderer = {
+    onSceneChange: () => { stage = []; masks = {}; },
+    onEnter: keys => keys.forEach(k => { if (!stage.includes(k)) stage.push(k); }),
+    onExit: keys => { stage = stage.filter(k => !keys.includes(k)); keys.forEach(k => delete masks[k]); },
+    onMask: (key, mask) => { if (stage.includes(key)) masks[key] = mask; },
+    onUnmask: key => { delete masks[key]; },
+  };
+  const snapshot = () => ({ stage: [...stage], masks: { ...masks } });
+  const forward = [];
+  const player = new Player(script, renderer);
+  for (let i = 0; i < script.timeline.length; i++) { player.goTo(i); forward.push(snapshot()); }
+
+  for (let i = script.timeline.length - 2; i >= 0; i--) {
+    player.prev();
+    assert.deepEqual(snapshot(), forward[i], `prev() onto event ${i}`);
+  }
+  for (let i = 0; i < script.timeline.length; i++) {
+    for (let from = 0; from < script.timeline.length; from++) {
+      player.goTo(from);
+      player.goTo(i);
+      assert.deepEqual(snapshot(), forward[i], `goTo(${i}) from ${from}`);
+    }
+  }
+});
