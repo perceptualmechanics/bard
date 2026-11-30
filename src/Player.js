@@ -3,15 +3,38 @@ const MAX_DUR = 40000;
 const MS_PER_CHAR = 55;
 const INTERMISSION_DUR = 4400;
 
-// Who stands on stage after `event`, in the order they came on, which is the
-// order a renderer lays them out in.
-function castAfter(cast, event) {
-  if (event.type === 'enter') return [...cast, ...event.keys.filter(k => !cast.includes(k))];
-  if (event.type === 'exit') return cast.filter(k => !event.keys.includes(k));
-  return cast;
+// What stands on stage after `event`: who, in the order they came on (the
+// order a renderer lays them out in), and the mask each one is wearing. An
+// exit takes its mask off stage with it, and a mask goes only on someone
+// standing there, as a renderer can only draw it on a figure it has.
+function stageAfter(stage, event) {
+  const { cast, masks } = stage;
+  switch (event.type) {
+    case 'enter':
+      return { cast: [...cast, ...event.keys.filter(k => !cast.includes(k))], masks };
+    case 'exit':
+      return {
+        cast: cast.filter(k => !event.keys.includes(k)),
+        masks: Object.fromEntries(Object.entries(masks).filter(([k]) => !event.keys.includes(k))),
+      };
+    case 'mask':
+      return cast.includes(event.key) ? { cast, masks: { ...masks, [event.key]: event.mask } } : stage;
+    case 'unmask': {
+      const { [event.key]: _, ...rest } = masks;
+      return { cast, masks: rest };
+    }
+    default:
+      return stage;
+  }
 }
 
-const sameCast = (a, b) => a.length === b.length && a.every((k, i) => k === b[i]);
+const EMPTY_STAGE = { cast: [], masks: {} };
+
+function sameStage(a, b) {
+  const worn = Object.keys(a.masks);
+  return a.cast.length === b.cast.length && a.cast.every((k, i) => k === b.cast[i])
+    && worn.length === Object.keys(b.masks).length && worn.every(k => a.masks[k] === b.masks[k]);
+}
 
 export class Player {
   /**
@@ -25,7 +48,7 @@ export class Player {
     this.hooks = hooks;
     this.index = -1;
     this.curSceneIndex = -1;
-    this._cast = [];
+    this._stage = EMPTY_STAGE;
     this.playing = false;
     this._timer = null;
     this._disposed = false;
@@ -87,7 +110,7 @@ export class Player {
     if (this._disposed) return this;
     if (script) this.script = script;
     this.curSceneIndex = -1;
-    this._cast = [];
+    this._stage = EMPTY_STAGE;
     this.index = -1;
     this.playing = opts.autoplay ?? true;
     return this.goTo(0);
@@ -124,8 +147,8 @@ export class Player {
 
   /**
    * Anything but the next event in the same scene: set the stage as playing
-   * the scene from its start would have, replaying only its entrances and
-   * exits so no line is spoken twice. A stage that already matches is left
+   * the scene from its start would have, replaying only its entrances, exits
+   * and masks so no line is spoken twice. A stage that already matches is left
    * alone, so stepping back within a scene doesn't redraw every figure.
    */
   _setStage(index, sceneIndex) {
@@ -133,22 +156,23 @@ export class Player {
     let start = index;
     while (start > 0 && timeline[start - 1].sceneIndex === sceneIndex) start--;
     const moves = [];
-    let cast = [];
+    let stage = EMPTY_STAGE;
     for (let i = start; i < index; i++) {
       const { event } = timeline[i];
-      if (event.type !== 'enter' && event.type !== 'exit') continue;
+      const after = stageAfter(stage, event);
+      if (after === stage) continue;
       moves.push(event);
-      cast = castAfter(cast, event);
+      stage = after;
     }
-    if (sceneIndex === this.curSceneIndex && sameCast(cast, this._cast)) return;
+    if (sceneIndex === this.curSceneIndex && sameStage(stage, this._stage)) return;
     this.curSceneIndex = sceneIndex;
-    this._cast = [];
+    this._stage = EMPTY_STAGE;
     this.renderer.onSceneChange?.(this.script.scenes[sceneIndex], sceneIndex);
     moves.forEach(event => this._dispatch(event));
   }
 
   _dispatch(event) {
-    this._cast = castAfter(this._cast, event);
+    this._stage = stageAfter(this._stage, event);
     switch (event.type) {
       case 'chorus':
         this.renderer.onChorus?.(event.text);
