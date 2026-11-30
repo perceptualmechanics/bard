@@ -33,7 +33,8 @@ function render(reduce = false) {
   const el = fixture.nativeElement as HTMLElement;
   const button = (label: string) => [...el.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!;
   const position = () => el.querySelector('.position')!.textContent!.trim();
-  return { fixture, el, button, position };
+  const onStage = () => [...el.querySelectorAll<HTMLElement>('.bard-actor')].map(a => a.dataset['key']);
+  return { fixture, el, button, position, onStage };
 }
 
 describe('Theater', () => {
@@ -65,7 +66,7 @@ describe('Theater', () => {
   });
 
   it('with reduced motion, waits on the first beat until asked', async () => {
-    const { position, button, fixture } = render(true);
+    const { position, button, fixture, onStage } = render(true);
     expect(button('Play')).toBeTruthy();
     await vi.advanceTimersByTimeAsync(60_000);
     fixture.detectChanges();
@@ -74,10 +75,32 @@ describe('Theater', () => {
     button('Next').click();
     fixture.detectChanges();
     expect(position()).toMatch(/^Beat 2 of/);
+    expect(onStage()).toEqual(['ana']);
     button('Previous').click();
     fixture.detectChanges();
     expect(position()).toMatch(/^Beat 1 of/);
+    expect(onStage()).toEqual([]);
     expect(button('Previous').disabled).toBe(true);
+  });
+
+  it('Previous lands on the cast each beat had, across a scene change', async () => {
+    const { fixture, button, position, onStage } = render(true);
+    fixture.componentInstance.script.set('INT. A\n\nANA\nOne.\n\nBEN\nTwo.\n\nINT. B\n\nCAL\nThree.');
+    fixture.detectChanges();
+    // enter, line, enter, line; the intermission clears the stage for INT. B
+    const cast = [['ana'], ['ana'], ['ana', 'ben'], ['ana', 'ben'], [], ['cal'], ['cal']];
+    for (let beat = 2; beat <= cast.length; beat++) {
+      button('Next').click();
+      fixture.detectChanges();
+    }
+    expect(position()).toBe(`Beat ${cast.length} of ${cast.length}`);
+    expect(onStage()).toEqual(cast.at(-1));
+    for (let beat = cast.length - 1; beat >= 1; beat--) {
+      button('Previous').click();
+      fixture.detectChanges();
+      expect(position()).toBe(`Beat ${beat} of ${cast.length}`);
+      expect(onStage(), `beat ${beat}`).toEqual(cast[beat - 1]);
+    }
   });
 
   it('Pause stops the advance, and stepping pauses', async () => {
