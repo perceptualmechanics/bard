@@ -204,7 +204,8 @@ comes in weekend 3.
 
 Recorded Nov 15, 2026.
 
-- **Deployed** at `bard-assistant.perceptualmechanics.workers.dev`: one
+- **Deployed** on the account's workers.dev subdomain (taken down on
+  Dec 3, 2026, while the assistant is in progress): one
   Worker serving the app and the proxy. Checked live: the page answers 200,
   a foreign origin gets 403, and GET gets 405.
 - **Not seen working against Claude.** A real message reaches Anthropic and

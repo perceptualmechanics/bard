@@ -3,8 +3,9 @@
   "name": "bard-assistant",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  // Served at bard-assistant.perceptualmechanics.workers.dev. Per-version
-  // preview URLs stay off: they'd be more public addresses spending the key.
+  // Deployed, it's served on the account's workers.dev subdomain; it's offline
+  // while the assistant is in progress. Per-version preview URLs stay off:
+  // they'd be more public addresses spending the key.
   "workers_dev": true,
   "preview_urls": false,
   "assets": {

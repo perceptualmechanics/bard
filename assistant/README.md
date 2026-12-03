@@ -6,6 +6,9 @@ before replacing what's on stage. The brief is in
 [`docs/brief.md`](../docs/brief.md); the plans, in order, are in
 [`docs/plans/`](../docs/plans/).
 
+**In progress.** There's no public demo for now; `npm run demo` runs it on
+your own machine.
+
 ## Running it
 
 Node 24 and npm 11 (`engine-strict` holds you to both).
@@ -17,7 +20,7 @@ npm test          # Vitest
 npm run e2e       # Playwright + axe against demo mode, in your installed Chrome
 npm run dev       # production build behind a local Worker (needs worker/.dev.vars)
 npm run deploy    # build, then wrangler deploy
-npm run deploy:demo  # the demo build, deliberately, for the live link without credits
+npm run deploy:demo  # the demo build, deliberately, to workers.dev (offline for now)
 ```
 
 **Demo mode** swaps the network call for scripted replies and nothing

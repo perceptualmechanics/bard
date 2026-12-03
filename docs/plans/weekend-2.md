@@ -232,8 +232,8 @@ rows.
 - **No real model has run the loop.** Whether Claude follows the prompt and
   the tools as the demo does is the first thing to check once there are
   credits, and the first real streams to keep as fixtures.
-- **The live link runs the demo build**, Scott's call, until there are
-  credits. Deployed from this branch with `npm run deploy:demo`, which
+- **The live link ran the demo build**, Scott's call, until it was taken
+  down on Dec 3, 2026, while the assistant is in progress. Deployed from this branch with `npm run deploy:demo`, which
   builds with `production,demo` and fails unless demo mode is there and no
   key is. Checked live: the page answers 200, the bundle carries the demo
   marker, and the three Playwright flows pass against the live URL on
