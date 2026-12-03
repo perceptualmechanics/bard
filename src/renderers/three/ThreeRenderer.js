@@ -17,7 +17,7 @@ const REDUCED_FADE_MS = 250;
 const MASK_TEXTURE_PX = 128;
 // Directions whose effect is only seen: their words go to the live region too.
 // Lines, chorus and the rest announce themselves.
-const DESCRIBED = new Set(['camera', 'move', 'turn', 'enter', 'exit', 'light']);
+const DESCRIBED = new Set(['camera', 'move', 'turn', 'enter', 'exit', 'light', 'mask', 'unmask']);
 
 const ease = p => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const mix = (a, b, t) => (typeof a === 'number' ? a + (b - a) * t
@@ -201,9 +201,15 @@ export class ThreeRenderer {
     // A robed figure: a body narrowing to the shoulders, a neck, a head.
     this.body = own(new THREE.CylinderGeometry(FIGURE.shoulder, FIGURE.hem, FIGURE.neck, 24));
     this.neck = own(new THREE.CylinderGeometry(0.05, 0.06, FIGURE.chin - FIGURE.neck + 0.02, 12));
-    this.head = own(new THREE.SphereGeometry((FIGURE.height - FIGURE.chin) / 2, 24, 16));
-    // The worn mask: the front half of a shell just outside the head.
-    this.maskShape = own(new THREE.SphereGeometry((FIGURE.height - FIGURE.chin) / 2 * 1.12, 24, 16, 0, Math.PI));
+    const r = (FIGURE.height - FIGURE.chin) / 2;
+    this.head = own(new THREE.SphereGeometry(r, 24, 16));
+    // A face, so a figure has a front: two eyes and a nose, all inside the
+    // mask's shell, so a worn mask covers them.
+    this.eye = own(new THREE.SphereGeometry(r * 0.12, 12, 8));
+    this.nose = own(new THREE.ConeGeometry(r * 0.12, r * 0.2, 12));
+    // The worn mask: the front half of a shell just outside the head. Its
+    // half-sphere (phi from 0 to π) already spans +z, the way a figure faces.
+    this.maskShape = own(new THREE.SphereGeometry(r * 1.12, 24, 16, 0, Math.PI));
   }
 
   makeFigure(key) {
@@ -215,15 +221,35 @@ export class ThreeRenderer {
     neck.position.y = (FIGURE.neck + FIGURE.chin) / 2;
     const head = new THREE.Mesh(this.head, material);
     head.position.y = FIGURE.chin + (FIGURE.height - FIGURE.chin) / 2;
+    const faceMaterial = new THREE.MeshStandardMaterial({ color: 0x15100c, roughness: 0.6, transparent: true });
+    const face = this.makeFace(head.position.y, faceMaterial);
     const maskMaterial = new THREE.MeshStandardMaterial({ roughness: 0.5, transparent: true, side: THREE.DoubleSide });
     const mask = new THREE.Mesh(this.maskShape, maskMaterial);
     mask.position.copy(head.position);
-    mask.rotation.y = -Math.PI / 2; // the half-shell's open side faces back, its face forward
     mask.visible = false;
     const group = new THREE.Group();
-    group.add(body, neck, head, mask);
+    group.add(body, neck, head, face, mask);
     this.scene.add(group);
-    return { group, material, mask, maskMaterial, worn: null, place: { x: 0, z: 0 }, yaw: 0, opacity: 0 };
+    return { group, material, face, faceMaterial, mask, maskMaterial, worn: null, place: { x: 0, z: 0 }, yaw: 0, opacity: 0 };
+  }
+
+  /** Eyes at eye height, set into the front of the head, and a nose between and below them. */
+  makeFace(headY, material) {
+    const r = (FIGURE.height - FIGURE.chin) / 2;
+    const face = new THREE.Group();
+    const up = FIGURE.eye - headY;
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(this.eye, material);
+      // Set a little into the head (0.92 of its radius), so they stay inside a mask.
+      const across = side * r * 0.35;
+      eye.position.set(across, headY + up, Math.sqrt((0.92 * r) ** 2 - across * across - up * up));
+      face.add(eye);
+    }
+    const nose = new THREE.Mesh(this.nose, material);
+    nose.rotation.x = Math.PI / 2; // the cone's point, +y, turned to face front
+    nose.position.set(0, headY - r * 0.15, r * 0.98);
+    face.add(nose);
+    return face;
   }
 
   /** Paint an archetype's own glyph onto the mask, in its own colour. */
@@ -256,6 +282,7 @@ export class ThreeRenderer {
     if (!figure) return;
     this.scene.remove(figure.group);
     figure.material.dispose();
+    figure.faceMaterial.dispose();
     figure.maskMaterial.map?.dispose();
     figure.maskMaterial.dispose();
     delete this.figures[key];
@@ -407,6 +434,7 @@ export class ThreeRenderer {
   fadeFigure(figure, opacity) {
     figure.opacity = opacity;
     figure.material.opacity = opacity;
+    figure.faceMaterial.opacity = opacity;
     figure.maskMaterial.opacity = opacity;
     this.dirty = true;
   }

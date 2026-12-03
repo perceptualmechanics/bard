@@ -31,7 +31,7 @@ const ENDS_IN_PUNCTUATION = /[.:]$/;
 function compileSay(say, slots, caps) {
   let src = '';
   let missing = false;
-  for (const [, slot, open, close, either, literal] of say.matchAll(/\{(\w+)\}|(\[)|(\])|\((\w+(?:\|\w+)+)\)|(.)/g)) {
+  for (const [, slot, open, close, either, literal] of say.matchAll(/\{(\w+)\}|(\[)|(\])|\(([\w ]+(?:\|[\w ]+)+)\)|(.)/g)) {
     if (slot) {
       if (!slots[slot]) missing = true;
       src += `(?<${slot}>${slots[slot]})`;
@@ -85,7 +85,7 @@ export function directionSpotter(castNames) {
   const keyOf = new Map(Object.entries(castNames).map(([key, name]) => [name.toLowerCase(), key]));
   const names = keyOf.size ? alternation(keyOf.keys()) : null;
   const areas = alternation(AREA_OF.keys());
-  const strict = { who: names, target: names, area: areas,
+  const strict = { who: names, target: names, area: areas, mask: "[A-Za-z][A-Za-z'-]*",
     subject: [names, areas, THING].filter(Boolean).join('|') };
   // A warn row again with a name-shaped slot where the name should be: a line
   // that fits only this way is a direction naming someone the stage doesn't
@@ -118,6 +118,7 @@ export function directionSpotter(castNames) {
         target: g.target && keyOf.get(g.target.toLowerCase()),
         area: g.area && AREA_OF.get(g.area.toLowerCase()),
         subject: g.subject && subjectOf(g.subject),
+        mask: g.mask,
       };
     }
     for (const { row, near } of rows) {

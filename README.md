@@ -117,6 +117,8 @@ and this is that table:
 | `{who} crosses to {target}` | `TOMAS crosses to MARA.` | a cross to stand beside someone |
 | `{who} turns (to\|toward\|towards) {target}` | `MARA turns to TOMAS.` | a turn to face someone |
 | `{who} turns away` | `Tomas turns away.` | a turn upstage, away from the house |
+| `{who} puts on the {mask} mask` | `MARA puts on the queen mask.` | a worn mask (see "Masks"): bard.js's own words |
+| `{who} (removes\|takes off) the mask` | `MARA takes off the mask.` | the mask comes off: bard.js's own words |
 | `LIGHTS UP` | `LIGHTS UP.` | the stage lights come up (and any spot goes out) |
 | `LIGHTS DOWN` | `LIGHTS DOWN.` | the stage lights go down, not out |
 | `BLACKOUT` | `BLACKOUT.` | every light out, at once |
@@ -132,7 +134,8 @@ from the actor's view facing the house: `upstage left`, `upstage center` (or
 `upstage`), `upstage right`, `stage left`, `center stage` (or `center`),
 `stage right`, `downstage left`, `downstage center` (or `downstage`),
 `downstage right`, or the usual abbreviations (`USL` … `DSR`). `{subject}` is
-a character, an area, or anything else. `[ … ]` is optional and `(a|b)` is
+a character, an area, or anything else. `{mask}` is one word, the archetype
+a renderer's `archetypeMasks` names. `[ … ]` is optional and `(a|b)` is
 either word.
 
 How lines are read:
@@ -177,6 +180,9 @@ not film or stage grammar:
   speaks after each change of speaker. A scene with even one camera direction
   is shot only as written, and the writer's shots always win
   (`src/renderers/three/coverage.js`).
+- **The mask lines.** Masks are bard.js's own events, so neither tradition
+  has a grammar for them: `puts on the … mask` and `takes off the mask` are
+  plain English, ours.
 - **Dark openings.** A scene whose first light cue is `LIGHTS UP` opens
   dark, since the writer said the lights come up. Any other scene opens lit.
 - **Our readings of a few terms:**

@@ -5,8 +5,8 @@
  * @typedef {{ type: 'exit',  keys: string[], via?: string }} ExitEvent  via: the area they leave by
  * @typedef {{ type: 'line', key: string, text: string, mask?: string,
  *             voice?: boolean, silent?: boolean }} LineEvent
- * @typedef {{ type: 'mask', key: string, mask: string }} MaskEvent
- * @typedef {{ type: 'unmask', key: string }} UnmaskEvent
+ * @typedef {{ type: 'mask', key: string, mask: string, text?: string }} MaskEvent
+ * @typedef {{ type: 'unmask', key: string, text?: string }} UnmaskEvent
  * Directions (see directions.js). Each keeps `text`, the writer's own words.
  * @typedef {{ type: 'camera', shot?: 'close'|'angle'|'wide'|'insert'|'pov', move?: 'push'|'pull'|'pan',
  *             subject?: string|null, area?: string|null, text: string }} CameraEvent

@@ -24,18 +24,24 @@ async function open(page) {
   return page.evaluate(() => { window.bardDemo.player.pause(); return window.bardDemo.kind; });
 }
 
-/** Go to the beat whose words are `text` and wait until nothing is moving. */
-async function beat(page, text) {
-  await page.evaluate(t => {
+/** Go to the beat whose words are `text` (the first after `after`, if given) and wait until nothing is moving. */
+async function beat(page, text, after) {
+  await page.evaluate(([t, a]) => {
     const { player, script } = window.bardDemo;
-    player.goTo(script.timeline.findIndex(({ event }) => event.text === t));
-  }, text);
+    const from = a ? script.timeline.findIndex(({ event }) => event.text === a) : 0;
+    player.goTo(script.timeline.findIndex(({ event }, i) => i >= from && event.text === t));
+  }, [text, after]);
   // Settled means the 3D stage's own moves and any CSS fade in the page alike.
   await expect.poll(() => page.evaluate(() => (window.bardDemo.renderer.snapshot?.().animating ?? false)
     || document.getAnimations().some(a => a.playState === 'running'))).toBe(false);
 }
 
-/** The frame as drawn: mean brightness (0-255) and the share of pixels near a colour. */
+/**
+ * The frame as drawn: mean brightness (0-255), the share of pixels near a
+ * colour, and the share of dark pixels enclosed along their row by that
+ * colour: the features of a face (eyes, a nose) on a head of it. A blank ball
+ * has none; its edge always runs out to the background.
+ */
 function measure(page, near) {
   return page.evaluate(hex => {
     const { renderer } = window.bardDemo;
@@ -47,22 +53,35 @@ function measure(page, near) {
     ctx.drawImage(src, 0, 0);
     const { data } = ctx.getImageData(0, 0, copy.width, copy.height);
     const want = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-    let sum = 0, close = 0;
+    let sum = 0, close = 0, enclosed = 0;
+    const isNear = new Uint8Array(data.length / 4);
+    const isDark = new Uint8Array(data.length / 4);
     for (let i = 0; i < data.length; i += 4) {
-      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      sum += lum;
       // Lit or shaded, the figure keeps its hue: compare direction in colour space.
       const len = Math.hypot(data[i], data[i + 1], data[i + 2]);
       const dot = (data[i] * want[0] + data[i + 1] * want[1] + data[i + 2] * want[2]) / (len * Math.hypot(...want) || 1);
-      if (len > 40 && dot > 0.995) close++;
+      if (len > 40 && dot > 0.995) { close++; isNear[i / 4] = 1; }
+      if (lum < 30) isDark[i / 4] = 1;
+    }
+    for (let y = 0; y < copy.height; y++) {
+      let lastNear = -1, run = 0;
+      for (let x = 0; x < copy.width; x++) {
+        const p = y * copy.width + x;
+        if (isNear[p]) { if (lastNear >= 0) enclosed += run; lastNear = x; run = 0; }
+        else run = isDark[p] ? run + 1 : 0;
+      }
     }
     const pixels = data.length / 4;
-    return { brightness: sum / pixels, share: close / pixels };
+    return { brightness: sum / pixels, share: close / pixels, features: enclosed / pixels };
   }, near);
 }
 
-test('the 3D stage plays the writer\'s shots: wide, close, spot, blackout', async ({ page }, info) => {
+test('the 3D stage plays the writer\'s shots: wide, close on a face, a turn, a mask, spot, blackout', async ({ page }, info) => {
   expect(await open(page)).toBe('three');
   const IDA = '#c9a227';
+  const QUEEN = '#eee4cf';
   const shot = async name => page.screenshot({ path: info.outputPath(`${name}.png`) });
 
   await beat(page, 'IDA crosses downstage center');
@@ -71,17 +90,31 @@ test('the 3D stage plays the writer\'s shots: wide, close, spot, blackout', asyn
   await beat(page, 'CLOSE ON IDA');
   const close = await measure(page, IDA);
   await shot('2-close');
-  // A close shot fills the frame with her; the wide holds her small on the stage.
+  // A close shot fills the frame with her, and shows her face; the wide holds her small on the stage.
   expect(close.share).toBeGreaterThan(0.15);
+  expect(close.features).toBeGreaterThan(0.001);
   expect(wide.share).toBeLessThan(0.05);
   expect(wide.share).toBeGreaterThan(0);
 
+  await beat(page, 'Long live the queen.');
+  await expect(page.locator('.bard3d-line')).toContainText('Long live the queen.');
+  await shot('3-dialogue');
+
+  await beat(page, 'IDA turns to BEN');
+  await shot('4-turn');
+
   await beat(page, 'SPOT ON IDA');
   const spot = await measure(page, IDA);
-  await shot('3-spot');
+  await shot('5-spot');
+
+  await beat(page, 'CLOSE ON IDA', 'IDA puts on the queen mask');
+  const masked = await measure(page, QUEEN);
+  await shot('6-mask');
+  expect(masked.share).toBeGreaterThan(0.05);
+
   await beat(page, 'BLACKOUT');
   const black = await measure(page, IDA);
-  await shot('4-blackout');
+  await shot('7-blackout');
   expect(wide.brightness).toBeGreaterThan(8);
   expect(spot.brightness).toBeLessThan(wide.brightness);
   expect(black.brightness).toBeLessThan(0.5);
@@ -106,7 +139,7 @@ test('dialogue is real text in the page, and the page is axe-clean on both rende
   await page.evaluate(() => window.bardDemo.player.pause());
   await beat(page, 'Long live the queen.');
   await expect(page.locator('.bard-sr-live')).toHaveText('Ida: Long live the queen.');
-  await page.screenshot({ path: info.outputPath('5-text-renderer.png') });
+  await page.screenshot({ path: info.outputPath('8-text-renderer.png') });
   expect((await axe()).violations).toEqual([]);
 });
 

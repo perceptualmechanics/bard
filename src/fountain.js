@@ -293,6 +293,10 @@ export function parseFountainScript(source) {
         if (missing) { warn(`${name(missing)} isn't on stage, so it stays action.`); return null; }
         return [{ type: 'turn', key: hit.who, ...(base.away ? { away: true } : { toward: hit.target }), text }];
       }
+      case 'mask':
+      case 'unmask':
+        if (!onStage.has(hit.who)) { warn(`${name(hit.who)} isn't on stage, so it stays action.`); return null; }
+        return [{ type: base.type, key: hit.who, ...(hit.mask && { mask: slugifyKey(hit.mask) }), text }];
       case 'light': {
         if (base.kind !== 'spot') return [{ ...base, text }];
         if (subject.thing) { warn(`there's no "${subject.thing}" on stage to light, so it stays action.`); return null; }
