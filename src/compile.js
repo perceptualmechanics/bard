@@ -2,12 +2,24 @@
 /**
  * @typedef {{ type: 'chorus', text: string }} ChorusEvent
  * @typedef {{ type: 'enter', keys: string[] }} EnterEvent
- * @typedef {{ type: 'exit',  keys: string[] }} ExitEvent
+ * @typedef {{ type: 'exit',  keys: string[], via?: string }} ExitEvent  via: the area they leave by
  * @typedef {{ type: 'line', key: string, text: string, mask?: string,
  *             voice?: boolean, silent?: boolean }} LineEvent
  * @typedef {{ type: 'mask', key: string, mask: string }} MaskEvent
  * @typedef {{ type: 'unmask', key: string }} UnmaskEvent
- * @typedef {ChorusEvent|EnterEvent|ExitEvent|LineEvent|MaskEvent|UnmaskEvent} StageEvent
+ * Directions (see directions.js). Each keeps `text`, the writer's own words.
+ * @typedef {{ type: 'camera', shot?: 'close'|'angle'|'wide'|'insert'|'pov', move?: 'push'|'pull'|'pan',
+ *             subject?: string|null, area?: string|null, text: string }} CameraEvent
+ *   A null subject and area is the whole stage; a move with neither keeps the shot's subject.
+ * @typedef {{ type: 'transition', kind: 'cut'|'smash'|'match'|'dissolve'|'fade-in'|'fade-out',
+ *             text: string }} TransitionEvent
+ * @typedef {{ type: 'move', key: string, area?: string, toward?: string, text: string }} MoveEvent
+ * @typedef {{ type: 'turn', key: string, toward?: string, away?: true, text: string }} TurnEvent
+ * @typedef {{ type: 'light', kind: 'up'|'down'|'blackout'|'spot', subject?: string|null,
+ *             area?: string|null, text: string }} LightEvent
+ * @typedef {{ type: 'beat', length: 'beat'|'pause', text: string }} BeatEvent
+ * @typedef {ChorusEvent|EnterEvent|ExitEvent|LineEvent|MaskEvent|UnmaskEvent|
+ *           CameraEvent|TransitionEvent|MoveEvent|TurnEvent|LightEvent|BeatEvent} StageEvent
  * @typedef {{ type: 'intermission' }} IntermissionEvent  the compiler's own, between scenes
  * @typedef {StageEvent|IntermissionEvent} TimelineEvent
  */

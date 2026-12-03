@@ -1,8 +1,20 @@
 
 import { asciiBubble } from '../text.js';
+import { STAGE_AREAS } from '../directions.js';
 
 // The figure anyone without a cast entry, or without an idle mask, wears.
 const DEFAULT_FIGURE = ['(o)', '/|\\', '/ \\'];
+
+// Flex order across the row, seen from the house: stage right is the
+// audience's left. Depth doesn't show in one row, so only the column counts.
+const COLUMN_ORDER = { right: 1, center: 2, left: 3 };
+
+/** The column a place puts a figure in; a cross to someone takes their column then. */
+function columnOf(place) {
+  if (!place) return 'center';
+  if (place.area) return STAGE_AREAS[place.area].col;
+  return columnOf(place.of);
+}
 
 function escapeHtml(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -29,7 +41,7 @@ function injectBaseStyles() {
       display: flex; align-items: flex-end; justify-content: center;
       gap: clamp(3rem, 8vw, 8rem); font-family: 'Courier New', Courier, monospace; }
     .bard-actor { position: relative; text-align: center; opacity: 0;
-      transform: translateY(8px); transition: opacity .3s, transform .3s; }
+      transform: translateY(8px); transition: opacity .3s, transform .3s, filter .6s; }
     .bard-actor.on { opacity: 1; transform: translateY(0); }
     .bard-actor pre.bard-mask { margin: 0; line-height: 1.1;
       font-size: clamp(1.23rem, 2.82vw, 2.46rem); transition: color .15s;
@@ -61,6 +73,12 @@ function injectBaseStyles() {
     .bard-caption { text-align: center; font-style: italic; opacity: .75;
       font-size: clamp(1rem, 1.6vw, 1.5rem); min-height: 1.4em;
       max-width: 46rem; margin-left: auto; margin-right: auto; }
+    /* Lights. A spot keeps its figure at full light whatever the rest gets.
+       Blackout takes the figures, never the caption: the words stay. */
+    .bard-stage[data-lights="down"] .bard-actor:not(.bard-spotlit) { filter: brightness(.35); }
+    .bard-stage[data-lights="black"] .bard-actor:not(.bard-spotlit) { filter: brightness(0); }
+    .bard-faded { opacity: 0; }
+    .bard-stage, .bard-caption { transition-property: opacity; }
     .bard-sr-live { position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip: rect(0,0,0,0); white-space: nowrap; }
   `;
@@ -78,6 +96,8 @@ export class DomRenderer {
   constructor(config) {
     this.cast = config.cast || {};
     this.actorEls = {};
+    this.lights = 'up';
+    this.placed = false;
   }
 
   mount(container) {
@@ -101,11 +121,58 @@ export class DomRenderer {
     container.appendChild(this.srLive);
   }
 
-  onSceneChange(scene) {
+  onSceneChange(scene, sceneIndex, { stage } = {}) {
     Object.values(this.actorEls).forEach(el => el.remove());
     this.actorEls = {};
     this.caption.textContent = '';
     this.srLive.textContent = scene?.slug ? `Scene: ${scene.slug}.` : '';
+    this.fade(false, 0); // a new scene comes up out of any fade that ended the last
+    if (stage) this.onStage(stage);
+  }
+
+  /**
+   * Transitions, cheaply: anything that fades or dissolves fades the stage out
+   * over its dwell, and the next scene (or a FADE IN) brings it back. Cuts need
+   * nothing: the next scene simply replaces this one.
+   */
+  onTransition({ kind }, { duration = 0 } = {}) {
+    if (kind === 'fade-in') this.fade(false, duration);
+    else if (kind === 'fade-out' || kind === 'dissolve') this.fade(true, duration);
+  }
+
+  fade(out, duration) {
+    for (const el of [this.stage, this.caption]) {
+      if (el.classList.contains('bard-faded') === out) continue;
+      el.style.transitionDuration = `${duration}ms`;
+      if (out) el.classList.add('bard-faded');
+      else el.classList.remove('bard-faded');
+    }
+  }
+
+  /** Where figures stand (left, center or right) and how lit they are. */
+  onStage({ cast, places, lights }) {
+    const placed = cast.some(key => places[key]);
+    if (placed || this.placed) {
+      for (const key of cast) {
+        const el = this.actorEls[key];
+        if (el) el.style.order = placed ? String(COLUMN_ORDER[columnOf(places[key])]) : '';
+      }
+      this.placed = placed;
+    }
+    if (lights.level !== this.lights) {
+      this.stage.setAttribute('data-lights', lights.level);
+      this.lights = lights.level;
+    }
+    const { spot } = lights;
+    for (const key of cast) {
+      const el = this.actorEls[key];
+      const area = places[key]?.area;
+      const lit = !!spot && (spot.stage || spot.key === key || (!!spot.area && spot.area === area));
+      if (el && lit !== el.classList.contains('bard-spotlit')) {
+        if (lit) el.classList.add('bard-spotlit');
+        else el.classList.remove('bard-spotlit');
+      }
+    }
   }
 
   onEnter(keys) {
