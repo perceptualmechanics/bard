@@ -26,27 +26,33 @@ Only me.
 BLACKOUT.
 ```
 
-Then play it on the 3D stage (it needs `npm install three`; the engine itself
-needs nothing):
+Then perform it as type, with the motion renderer (nothing to install):
 
 ```js
 import { compileFountainScript, Player } from 'bardjs';
-import { ThreeRenderer } from 'bardjs/renderers/three';
+import { MotionRenderer } from 'bardjs/renderers/motion';
 
 const script = compileFountainScript(source);
-const renderer = new ThreeRenderer({
-  cast: { mara: { name: 'Mara', color: '#c9a227' }, tomas: { name: 'Tomas', color: '#3a6b8a' } },
+const renderer = new MotionRenderer({
+  cast: { mara: { name: 'Mara', face: 'serif' }, tomas: { name: 'Tomas', face: 'mono' } },
 });
 const player = new Player(script, renderer);
-player.mount(document.querySelector('#stage')); // a box with a size: the stage fills it
+player.mount(document.querySelector('#stage')); // a box with a size: the type fills it
 player.play();
 ```
 
-The stage opens dark, because its first light cue brings the lights up. Mara
-crosses, speaks, and the camera comes in close on her when Tomas answers. Then
-the lights go out. Nothing is generated: bard.js stages what is written, and
-only that. `demo/staging/` plays a longer scene that uses every direction
-below, on either renderer.
+The frame opens black, because its first light cue brings the lights up.
+Mara's name arrives from deep in the frame and settles to a label; she crosses,
+her line lands whole and holds, and when the camera closes on her, Tomas has
+flown past it. Then everything goes black, and her last word lingers before it
+falls. Nothing is generated: bard.js stages what is written, and only that.
+
+The faces are named, not bundled: load Instrument Serif, IBM Plex Mono, Inter
+Tight and Archivo on the page (`demo/staging/index.html` does, from Google
+Fonts), or the type falls back to system faces. Swap in `DomRenderer` from
+`bardjs/renderers/dom` and the same scene plays with stick figures.
+`demo/staging/` plays "The Understudy" and a longer scene that uses every
+direction below, on either renderer.
 
 ## The amphitheater, not the studio
 
@@ -160,9 +166,8 @@ How lines are read:
 
   Each of these says so with a warning.
 - **A thing the stage doesn't model** (`ANGLE ON THE DOOR`, `INSERT: THE
-  LETTER`) frames the area it names, or the whole stage. The 3D renderer
-  shows the writer's words as the caption, so the shot still reads. No props
-  are invented.
+  LETTER`) frames the area it names, or the whole stage. No props are
+  invented.
 - **A jump lands with everything set.** `prev` and `goTo` land with the
   camera, the blocking and the lights as playing to that point would have
   left them, set at once, as entrances and masks already are.
@@ -175,11 +180,6 @@ not film or stage grammar:
 - **Spotting directions inside action text.** Fountain itself parses only
   transitions. The patterns above, and where a line is allowed to match, are
   bard.js's.
-- **The default camera.** In a scene with no camera directions at all, the
-  3D renderer opens on a wide shot, then cuts to a medium shot on whoever
-  speaks after each change of speaker. A scene with even one camera direction
-  is shot only as written, and the writer's shots always win
-  (`src/renderers/three/coverage.js`).
 - **The mask lines.** Masks are bard.js's own events, so neither tradition
   has a grammar for them: `puts on the … mask` and `takes off the mask` are
   plain English, ours.
@@ -211,6 +211,9 @@ not film or stage grammar:
     `instant` is true while a jump replays the scene. `duration` is how long
     the Player holds this beat, so a move can take exactly that long.
   - `onSceneChange` also gets `{ stage }`, the stage the scene opens on.
+  - `dwell(event)`, if a renderer has it, says how long the Player holds that
+    event, in ms, for a renderer whose pace is part of its look. Returning
+    `undefined` leaves the Player's own pace for that event.
 - **`src/stage.js`** is that stage model, folded event by event. `Player`
   uses it to land a jump; renderers can draw from it.
 - **`renderers/dom`** ships the reference renderer: ASCII masks, cowsay-
@@ -219,8 +222,8 @@ not film or stage grammar:
   - fades and dissolves fade the stage
   - the areas order the row left, center and right, as the house sees it
   - the lights dim the figures, and a spot keeps one lit
-- **`renderers/three`** is the second renderer: see below. Three.js is an
-  optional peer dependency, imported only by this renderer.
+- **`renderers/motion`** is the second renderer: the script as kinetic
+  type. See below. It has no dependencies, and loads only when imported.
 - **`compile.js`** turns scenes into the flat timeline `Player` walks.
   `compileLegacyScene`/`compileLegacyScript` exist purely to migrate
   perceptualmechanics' own pre-bard.js theater.js scenes (already-written
@@ -231,44 +234,97 @@ not film or stage grammar:
   below. It spots directions with `spotting.js`, from the table in
   `directions.js`.
 
-## The 3D renderer
-
-```sh
-npm install three
-```
+## The motion renderer
 
 ```js
-import { ThreeRenderer } from 'bardjs/renderers/three';
-const renderer = new ThreeRenderer({ cast }); // the same cast config as DomRenderer
+import { MotionRenderer } from 'bardjs/renderers/motion';
+const renderer = new MotionRenderer({
+  cast: {
+    ida: { name: 'Ida', face: 'serif', archetypeMasks: { queen: { name: 'The Queen' } } },
+    tomas: { name: 'Tomas', face: 'mono' },
+  },
+});
 ```
 
-It mounts into a box with a size and fills it.
+No stage and no figures: each character is a typeface, and each direction a
+typographic shot in a space the words move through. Plain DOM, CSS 3D and the
+Web Animations API. It mounts into a box with a size and fills it, and a frame
+taller than it is wide turns its columns into rows.
 
-- **The stage.** A floor marked in the nine areas, a house of seats beyond
-  its edge (what a POV of someone facing out sees), and simple robed figures
-  in each cast member's colour. A worn archetype mask shows on the face, in
-  its own colour, with its glyph on it.
-- **The camera.** Each shot is framed from the lens and the figure's own
-  proportions, so a close shot holds head and shoulders on any screen.
-  - Push, pull and pan glide over the beat's dwell; every other shot cuts.
-  - A cross takes its beat. Stepping on mid-move lands everything where a
-    jump would, and pause freezes it where it is.
-- **Transitions:**
-  - cut and smash cut are hard cuts, a smash cut with no hold before it
-  - a match cut keeps the framing
-  - a dissolve fades the last frame off the next scene
-  - fades go through black
-- **Lights.** Up and down fade over the beat; a blackout is instant. A spot
-  follows its figure.
-- **Text.** Dialogue, the chorus and the scene heading are real text in a
-  DOM overlay, with a polite live region. The live region also reads out what
-  the directions do, in the writer's words ("MARA crosses downstage left").
-  The canvas is `aria-hidden`.
-- **Reduced motion.** With `prefers-reduced-motion` (or `reducedMotion: true`
-  in the config), every move and cross is a cut, a dissolve is a cut, and a
-  fade is a brief change of light.
-- **Inspection.** `renderer.snapshot()` returns what is on screen as numbers
-  (framing, camera, figures, lights), which is what the tests check.
+- **The cast.** `face` is one of `serif` (Instrument Serif italic), `mono`
+  (IBM Plex Mono), `sans` (Inter Tight) or `expanded` (Archivo Expanded,
+  which masks wear). `ink` overrides the colour. Leads in serif are
+  near-white, the rest steel grey, and a worn mask pure white. A mask's
+  `name` is what the type shows while it is worn.
+- **The look.** True black; lights up is a cool grey wash.
+- **The pace.** Lines arrive whole in one move and then hold still, long
+  enough to read. The renderer sets the Player's pace through `dwell`, so
+  playing, stepping and jumping all keep it.
+- **Text.** Every word on screen is real text. A polite live region carries
+  each line once ("Ida, as The Queen: MY LORDS!"), the narration, the scene
+  heading, and what entrances, exits, masks and lights do. Camera directions
+  are not announced: they change the picture, not the play.
+- **Reduced motion.** With `prefers-reduced-motion` (or `reducedMotion: true`),
+  only fades and cuts remain: nothing moves, blurs or grows.
+- **Sound.** Off until the viewer presses the sound button: room tone while
+  the lights are up, a hit for a slab or a smash cut, a thud for a blackout,
+  all synthesised with Web Audio.
+- **Jumps.** Every step sets where everything rests first and then animates
+  there, so stepping mid-move lands exactly where a jump lands, and pause
+  holds every move still.
+- **Inspection.** `renderer.snapshot()` returns what is on screen (blocks,
+  camera, wash, spot, slug), which is what the tests check.
+
+### Each direction, as type
+
+| Event or direction | In type |
+| --- | --- |
+| scene heading | a slug, top left |
+| `FADE IN:` / `LIGHTS UP` | up from black, then a cool grey wash |
+| enter | the name arrives large from depth, then settles to a label |
+| line | lands whole and holds; emphasis (`*ghost light*`) is underlined |
+| a line ending `?` | the last word lifts slightly |
+| a line ending `...` | the last word's letters recede |
+| a line cut off with `--`, and the next speaker | their line slides across on a slab |
+| a line in capitals | punches in from in front of the camera, with a soft flash |
+| narration | set small, low in the frame |
+| cross | the name glides on an arc in depth; the others recede |
+| `CLOSE ON {who}` | the others fly past the camera; the subject is set large |
+| `WIDE ON` / `PULL BACK` | the whole stage, tilted slightly back |
+| `PUSH IN` | the camera moves through the text |
+| mask / unmask | a depth dissolve: one name sinks back as the other comes forward |
+| `LIGHTS DOWN` | the wash and the type dim |
+| `SPOT ON {who}` | a hard-edged white circle; outside it, black |
+| `BLACKOUT` | hard to black; the last word lingers, then falls |
+| `CUT TO:` | a hard swap |
+| `DISSOLVE TO:` | a crossfade with depth |
+| `SMASH CUT TO:` | instant and loud |
+| `MATCH CUT TO:` | carries a word the two scenes share |
+| anything else | a clean cut |
+
+### What is the motion renderer's own
+
+The mapping comes from the motion brief. These parts are ours, starting rules
+rather than grammar, and all the numbers are in one place, `PACE` in
+`src/renderers/motion/shots.js`:
+
+- **The pace.** A line lands in 0.5 s, then holds 0.5 s plus 0.25 s a word,
+  never under 1.2 s. A trailing line adds 1.8 s for its letters to go.
+- **A word to a shot.** After a `PUSH IN`, the first plain line of four words
+  or fewer plays a word at a time ("The queen is dead."), once. Every other
+  line arrives whole.
+- **Off camera.** In a close shot, a line from anyone but the subject is set
+  small at the edge of the frame instead of pulling the camera off them.
+- **The slug after a blackout.** It stays dark until a light cue brings it
+  back.
+- **The face cycle.** A cast member with no `face` takes serif, mono or sans
+  by a stable hash of their key, so a jump and a play cast them alike.
+- **The motion.** Easings, depths and sizes are tuned by eye, to the brief's
+  black-box look.
+- **The sample.** "The Understudy" (`demo/staging/sketch.js`) is the sketch's
+  script with one line rewritten as bard.js reads a mask: "IDA puts on the
+  queen mask." instead of "IDA puts on the mask of THE QUEEN.". The cast's
+  `archetypeMasks` names it The Queen.
 
 ## Authoring a scene (native format)
 
@@ -393,9 +449,11 @@ written (see "Staging" above).
 
 Transitions, and the stage and camera directions in the table above, are
 staged; `MARA exits.` closes Fountain's gap of having no exit. Deliberately
-out of scope: dual dialogue (bard.js's timeline has no "at the same time")
-and rich text emphasis (stripped to plain text — no renderer here does rich
-text).
+out of scope: dual dialogue (bard.js's timeline has no "at the same time").
+Emphasis (`*`, `**`, `***`, `_`) is stripped from the text, and a line or
+narration that had any carries it as `emphasis: [start, end][]`, ranges in
+the plain text, which a renderer may draw (the motion renderer underlines
+it).
 
 ## Running the demos and tests
 
@@ -403,6 +461,7 @@ text).
 npm test                 # the engine, both renderers headless (node --test)
 npm ci && npx playwright install chromium
 npm run test:e2e         # the demos in a real browser: screenshots, axe, reduced motion
+npm run record           # "The Understudy" in the motion renderer, as video (test-results/record)
 node e2e/serve.js        # then open http://127.0.0.1:4173/demo/
 ```
 
@@ -416,6 +475,5 @@ node e2e/serve.js        # then open http://127.0.0.1:4173/demo/
    a bard.js scene can represent; a fuller Fountain implementation (dual
    dialogue, mid-scene stage directions) would need richer events from (1)
    first, not a bigger parser.
-3. ~~A second renderer (Three.js, simple figures, a movable camera) as
-   the actual proof that "renderer-agnostic" is real~~ — landed:
-   `renderers/three`.
+3. ~~A second renderer as the actual proof that "renderer-agnostic" is
+   real~~ — landed: `renderers/motion`, the script as kinetic type.

@@ -1,12 +1,19 @@
 import { Player, compileFountainScript } from 'bardjs';
 import { DomRenderer } from 'bardjs/renderers/dom';
 import { SOURCE, CAST } from './scene.js';
+import { SKETCH, SKETCH_CAST } from './sketch.js';
 
 const stageEl = document.getElementById('stage');
 const progressEl = document.getElementById('progress');
 const noteEl = document.getElementById('note');
 const playBtn = document.querySelector('[data-act="play"]');
-const script = compileFountainScript(SOURCE, { intermissions: false });
+const SCRIPTS = {
+  sketch: { title: 'The Understudy, in type', source: SKETCH, cast: SKETCH_CAST },
+  staged: { title: 'The Understudy, staged', source: SOURCE, cast: CAST },
+};
+const titleEl = document.getElementById('title');
+let script = null;
+let cast = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let player = null;
@@ -17,20 +24,21 @@ function updateControls() {
 }
 
 async function makeRenderer(kind) {
-  if (kind === 'three') {
+  if (kind === 'motion') {
     try {
-      const { ThreeRenderer } = await import('bardjs/renderers/three');
-      return { renderer: new ThreeRenderer({ cast: CAST }), kind };
+      // Loaded only when chosen.
+      const { MotionRenderer } = await import('bardjs/renderers/motion');
+      return { renderer: new MotionRenderer({ cast }), kind };
     } catch (err) {
-      noteEl.textContent = `The 3D stage couldn't start here (${err.message}), so this is the text stage.`;
+      noteEl.textContent = `The motion renderer couldn't start here (${err.message}), so these are the stick figures.`;
     }
   }
-  return { renderer: new DomRenderer({ cast: CAST }), kind: 'dom' };
+  return { renderer: new DomRenderer({ cast }), kind: 'dom' };
 }
 
 /** Swap renderers, keeping the place in the scene and whether it was playing. */
-async function use(kind) {
-  const at = player?.index ?? -1;
+async function use(kind, { from = player?.index ?? -1 } = {}) {
+  const at = from;
   const playing = player ? player.playing : !reducedMotion.matches;
   player?.dispose();
   stageEl.replaceChildren();
@@ -56,7 +64,19 @@ document.querySelector('footer').addEventListener('click', e => {
   updateControls();
 });
 
+const chosen = name => document.querySelector(`input[name="${name}"]:checked`).value;
+
+/** Load a script and start it from the top on the chosen renderer. */
+function load(name) {
+  ({ cast } = SCRIPTS[name]);
+  script = compileFountainScript(SCRIPTS[name].source, { intermissions: false });
+  titleEl.textContent = SCRIPTS[name].title;
+  return use(chosen('renderer'), { from: -1 });
+}
+
 document.querySelectorAll('input[name="renderer"]').forEach(input =>
   input.addEventListener('change', () => use(input.value)));
+document.querySelectorAll('input[name="script"]').forEach(input =>
+  input.addEventListener('change', () => load(input.value)));
 
-use(document.querySelector('input[name="renderer"]:checked').value);
+load(chosen('script'));

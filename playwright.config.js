@@ -8,11 +8,9 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
   reporter: 'list',
-  use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
-    // Headless Chromium draws WebGL in software, through SwiftShader.
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
-  },
+  // The recording of the whole demo is its own run: npm run record.
+  testIgnore: 'record.spec.js',
+  use: { baseURL: `http://127.0.0.1:${PORT}` },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },
