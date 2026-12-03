@@ -4,13 +4,19 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>bard.js: staging demo</title>
+  <!-- The motion renderer's faces, all SIL Open Font License. The stick
+       figures need none; without these the motion renderer falls back to
+       system faces. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,500;125,600&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500&display=swap"/>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; background: #000; color: #ece6da; font-family: 'Courier New', Courier, monospace; }
     body { display: flex; flex-direction: column; }
     header { padding: .9rem 1.25rem .6rem; text-align: center; }
     h1 { font: normal clamp(1.3rem, 3vw, 1.9rem) 'Times New Roman', serif; letter-spacing: .05em; }
-    h1 span { display: block; font: .7rem 'Courier New', monospace; letter-spacing: .25em;
+    h1 .sub { display: block; font: .7rem 'Courier New', monospace; letter-spacing: .25em;
       text-transform: uppercase; color: #b8b1a4; margin-top: .35rem; }
     main { position: relative; flex: 1; min-height: 0; }
     /* The DOM renderer stacks its row and caption at the foot of the stage. */
@@ -33,7 +39,7 @@
 </head>
 <body>
   <header>
-    <h1>The Understudy<span>bard.js staging demo: the writer's directions, performed</span></h1>
+    <h1><span id="title">The Understudy, in type</span><span class="sub">bard.js staging demo: the writer's directions, performed</span></h1>
   </header>
   <main>
     <div id="stage"></div>
@@ -46,25 +52,23 @@
     <span id="progress">start</span>
     <fieldset>
       <legend>Renderer</legend>
-      <label><input type="radio" name="renderer" value="three" checked/> 3D</label>
-      <label><input type="radio" name="renderer" value="dom"/> text</label>
+      <label><input type="radio" name="renderer" value="motion" checked/> motion</label>
+      <label><input type="radio" name="renderer" value="dom"/> stick figures</label>
+    </fieldset>
+    <fieldset>
+      <legend>Script</legend>
+      <label><input type="radio" name="script" value="sketch" checked/> in type</label>
+      <label><input type="radio" name="script" value="staged"/> staged</label>
     </fieldset>
     <p id="note" role="status"></p>
   </footer>
 
-  <!-- No build step: the engine straight from source, and Three.js (only
-       ever loaded for the 3D renderer) pinned to the version package.json's
-       devDependencies test against, checked by its hash. -->
+  <!-- No build step: the engine straight from source. -->
   <script type="importmap">
     { "imports": {
         "bardjs": "../../src/index.js",
         "bardjs/renderers/dom": "../../src/renderers/DomRenderer.js",
-        "bardjs/renderers/three": "../../src/renderers/three/ThreeRenderer.js",
-        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
-      },
-      "integrity": {
-        "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
-        "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+"
+        "bardjs/renderers/motion": "../../src/renderers/motion/MotionRenderer.js"
       } }
   </script>
   <script type="module" src="./main.js"></script>
