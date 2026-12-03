@@ -26,6 +26,41 @@ function cleanText(raw) {
   return text.trim();
 }
 
+/** The phrases a row marks for emphasis, in order; a phrase inside a wider marker counts once. */
+function emphasized(raw) {
+  const found = [];
+  for (const re of EMPHASIS_RES) {
+    for (const m of raw.matchAll(re)) {
+      const end = m.index + m[0].length;
+      if (!found.some(f => m.index < f.end && f.start < end)) found.push({ start: m.index, end, words: cleanText(m[1]) });
+    }
+  }
+  return found.sort((a, b) => a.start - b.start).map(f => f.words);
+}
+
+/**
+ * Where marked phrases fall in an event's clean text, as [start, end) pairs,
+ * found in the order they were written; undefined when nothing is marked, so
+ * the event stays as it was.
+ */
+function emphasis(text, phrases) {
+  const spans = [];
+  let from = 0;
+  for (const words of phrases) {
+    const at = text.indexOf(words, from);
+    if (at < 0) continue;
+    spans.push([at, at + words.length]);
+    from = at + words.length;
+  }
+  return spans.length ? spans : undefined;
+}
+
+/** A line or a passage of narration, with its emphasis when it has any. */
+const spoken = (event, phrases) => {
+  const spans = emphasis(event.text, phrases);
+  return spans ? { ...event, emphasis: spans } : event;
+};
+
 const SCENE_HEADING_RE = /^(int|ext|est|i\.?\/e)[.\s/]/i;
 const FORCED_SCENE_RE = /^\.(?!\.)/; // one leading dot forces a heading; ".." doesn't
 const SCENE_NUMBER_RE = /\s*#[^#\n]+#\s*$/; // trailing "#12#" scene numbering
@@ -230,14 +265,14 @@ export function parseFountainScript(source) {
     scene.cast.add(key);
   }
 
-  function speak(key, name, text, mask, voice) {
+  function speak(key, name, text, mask, voice, phrases) {
     ensureScene();
     if (!onStage.has(key)) {
       enter(key);
       scene.events.push({ type: 'enter', keys: [key] });
     }
     if (!(key in castNames)) castNames[key] = name;
-    scene.events.push({ type: 'line', key, text, mask: mask || undefined, voice: !!voice || undefined });
+    scene.events.push(spoken({ type: 'line', key, text, mask: mask || undefined, voice: !!voice || undefined }, phrases));
   }
 
   /**
@@ -314,18 +349,21 @@ export function parseFountainScript(source) {
   /** An action block, with any directions it opens a row with staged as such. */
   function stageAction(rows, lines) {
     let action = [];
+    let marks = [];
     const flush = () => {
-      if (action.length) scene.events.push({ type: 'chorus', text: cleanText(action.join(' ')) });
+      if (action.length) scene.events.push(spoken({ type: 'chorus', text: cleanText(action.join(' ')) }, marks));
       action = [];
+      marks = [];
     };
     rows.forEach((raw, i) => {
-      if (LYRIC_RE.test(raw.trim())) { action.push(sung(raw)); return; }
+      const phrases = emphasized(raw);
+      if (LYRIC_RE.test(raw.trim())) { action.push(sung(raw)); marks.push(...phrases); return; }
       let rest = cleanText(raw);
       while (rest) {
         const hit = spot(rest);
         if (hit?.attempted) report('warning', lines[i], `"${hit.said}" reads like a direction, but ${hit.why}; it's staged as action.`);
         const events = hit && !hit.attempted ? direct(hit, lines[i]) : null;
-        if (!events) { action.push(rest); break; }
+        if (!events) { action.push(rest); marks.push(...phrases.filter(words => rest.includes(words))); break; }
         flush();
         scene.events.push(...events);
         rest = hit.rest;
@@ -339,7 +377,8 @@ export function parseFountainScript(source) {
 
     if (FORCED_ACTION_RE.test(first)) {
       ensureScene();
-      scene.events.push({ type: 'chorus', text: cleanText(rows.map(l => sung(l).replace(FORCED_ACTION_RE, '')).join(' ')) });
+      const forced = rows.map(l => sung(l).replace(FORCED_ACTION_RE, '')).join(' ');
+      scene.events.push(spoken({ type: 'chorus', text: cleanText(forced) }, emphasized(forced)));
       continue;
     }
 
@@ -371,7 +410,7 @@ export function parseFountainScript(source) {
     const centered = first.match(CENTERED_RE);
     if (rows.length === 1 && centered) {
       ensureScene();
-      scene.events.push({ type: 'chorus', text: cleanText(centered[1]) });
+      scene.events.push(spoken({ type: 'chorus', text: cleanText(centered[1]) }, emphasized(centered[1])));
       continue;
     }
 
@@ -393,7 +432,7 @@ export function parseFountainScript(source) {
       const dangling = p => report('error', p.line, `Parenthetical ${p.text} has no dialogue after it.`);
       const flush = () => {
         if (buf.length) {
-          speak(key, cue.name, cleanText(buf.join(' ')), mask, voice);
+          speak(key, cue.name, cleanText(buf.join(' ')), mask, voice, emphasized(buf.join(' ')));
           buf = [];
         }
       };

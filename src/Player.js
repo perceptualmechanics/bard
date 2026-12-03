@@ -174,7 +174,7 @@ export class Player {
 
   _dispatch(event, { instant = false } = {}) {
     this._stage = stageAfter(this._stage, event);
-    const duration = instant ? 0 : dwell(event);
+    const duration = instant ? 0 : this._dwell(event);
     switch (event.type) {
       case 'chorus':
         this.renderer.onChorus?.(event.text);
@@ -216,6 +216,11 @@ export class Player {
   _scheduleNext() {
     clearTimeout(this._timer);
     if (this._disposed || !this.playing || this.isAtEnd) return;
-    this._timer = setTimeout(() => this.next(), dwell(this.script.timeline[this.index].event));
+    this._timer = setTimeout(() => this.next(), this._dwell(this.script.timeline[this.index].event));
+  }
+
+  /** A renderer that keeps its own pace says how long `event` holds; otherwise the Player's pace stands. */
+  _dwell(event) {
+    return this.renderer.dwell?.(event) ?? dwell(event);
   }
 }
