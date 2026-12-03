@@ -1,5 +1,5 @@
 // The staging demo: a short original scene that uses every direction in the
-// vocabulary table at least once. Scenes 2 and 5 give no camera directions,
+// vocabulary table at least once, the understudy's mask included. Scenes 2 and 5 give no camera directions,
 // so they show the default camera.
 export const SOURCE = `Title: The Understudy
 Credit: A bard.js staging demo
@@ -104,15 +104,23 @@ IDA enters.
 
 IDA crosses center stage.
 
-IDA'S POV.
+IDA puts on the queen mask.
+
+CLOSE ON IDA.
 
 IDA
 My lords, the queen is dead.
+
+IDA'S POV.
 
 Beat.
 
 IDA
 Long live the queen.
+
+PULL BACK.
+
+IDA takes off the mask.
 
 BLACKOUT.
 
@@ -128,6 +136,8 @@ FADE OUT.
 `;
 
 export const CAST = {
-  ida: { name: 'Ida', color: '#c9a227' },
+  ida: { name: 'Ida', color: '#c9a227', archetypeMasks: {
+    queen: { color: '#eee4cf', lines: ['/\\/\\/\\', '- -', '---'] },
+  } },
   ben: { name: 'Ben', color: '#3a6b8a' },
 };

@@ -10,6 +10,7 @@
  *   {area}    one of the nine stage areas below (any case)
  *   {subject} a character, an area, or anything else (a thing the stage
  *             doesn't model, framed as the whole stage)
+ *   {mask}    one word: the archetype a renderer's cast config names
  *   [ … ]     optional words; (a|b) either word
  * Everything else is literal. A row matches from the start of a line to the
  * end of its first sentence; whatever follows stays action.
@@ -48,6 +49,10 @@ export const DIRECTIONS = [
   { say: '{who} crosses to {target}', example: 'TOMAS crosses to MARA.', warn: true, event: { type: 'move' } },
   { say: '{who} turns (to|toward|towards) {target}', example: 'MARA turns to TOMAS.', warn: true, event: { type: 'turn' } },
   { say: '{who} turns away', example: 'Tomas turns away.', event: { type: 'turn', away: true } },
+  // Masks: bard.js's own events, so these two are bard.js's own words for
+  // them, plain English rather than either tradition's grammar.
+  { say: '{who} puts on the {mask} mask', example: 'MARA puts on the queen mask.', event: { type: 'mask' } },
+  { say: '{who} (removes|takes off) the mask', example: 'MARA takes off the mask.', event: { type: 'unmask' } },
   // Lights
   { say: 'LIGHTS UP', example: 'LIGHTS UP.', caps: true, event: { type: 'light', kind: 'up' } },
   { say: 'LIGHTS DOWN', example: 'LIGHTS DOWN.', caps: true, event: { type: 'light', kind: 'down' } },

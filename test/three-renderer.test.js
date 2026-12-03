@@ -7,6 +7,11 @@ import { compileFountainScript } from '../src/fountain.js';
 import { Player, dwell } from '../src/Player.js';
 import { SOURCE, CAST } from '../demo/staging/scene.js';
 
+// Three.js is a dev dependency. Without it (no `npm ci` yet) these tests skip
+// and say why, rather than fail as if the renderer were broken.
+const missing = await import('three').then(() => false, () => 'three is not installed: run `npm ci` to test the 3D renderer');
+const test3d = (name, fn) => test(name, { skip: missing }, fn);
+
 function harness({ reducedMotion = false, source = SOURCE } = {}) {
   installFakeDom();
   const gl = { renders: 0, disposed: false, setSize() {}, setPixelRatio() {}, render() { this.renders++; }, dispose() { this.disposed = true; } };
@@ -33,7 +38,7 @@ const near = (a, b, label) => {
   for (const k of Object.keys(b)) near(a[k], b[k], `${label}.${k}`);
 };
 
-test('plays the whole demo, every beat, drawing frames and throwing nothing', async t => {
+test3d('plays the whole demo, every beat, drawing frames and throwing nothing', async t => {
   t.after(teardownFakeDom);
   const { player, gl, advance, renderer } = await harness();
   for (let i = 0; i < player.length; i++) {
@@ -46,7 +51,7 @@ test('plays the whole demo, every beat, drawing frames and throwing nothing', as
   assert.equal(gl.disposed, true);
 });
 
-test('the shots, lights and blocking on screen are the ones written', async t => {
+test3d('the shots, lights and blocking on screen are the ones written', async t => {
   t.after(teardownFakeDom);
   const { player, at, advance, renderer } = await harness();
   const snap = i => { player.goTo(i); advance(10000); return renderer.snapshot(); };
@@ -62,7 +67,7 @@ test('the shots, lights and blocking on screen are the ones written', async t =>
   assert.equal(out.spot, false);
 });
 
-test('scene 2 has no camera directions, so the default camera covers whoever speaks', async t => {
+test3d('scene 2 has no camera directions, so the default camera covers whoever speaks', async t => {
   t.after(teardownFakeDom);
   const { player, at, advance, renderer } = await harness();
   player.goTo(at(e => e.type === 'line' && e.key === 'ben'));
@@ -70,7 +75,7 @@ test('scene 2 has no camera directions, so the default camera covers whoever spe
   assert.deepEqual(renderer.snapshot().framing, { shot: 'medium', subject: 'ben', area: null });
 });
 
-test('a shot on a thing the stage does not model frames the whole stage and shows the writer\'s words', async t => {
+test3d('a shot on a thing the stage does not model frames the whole stage and shows the writer\'s words', async t => {
   t.after(teardownFakeDom);
   const { player, at, renderer } = await harness();
   player.goTo(at(e => e.shot === 'insert'));
@@ -78,7 +83,7 @@ test('a shot on a thing the stage does not model frames the whole stage and show
   assert.equal(renderer.caption.textContent, 'INSERT: THE CALL SHEET, ONE NAME CROSSED OUT');
 });
 
-test('stepping on mid-move lands everything exactly where a jump would', async t => {
+test3d('stepping on mid-move lands everything exactly where a jump would', async t => {
   t.after(teardownFakeDom);
   const cross = e => e.type === 'move' && e.key === 'ben' && e.toward === 'ida';
   const stepped = await harness();
@@ -99,7 +104,7 @@ test('stepping on mid-move lands everything exactly where a jump would', async t
   assert.equal(landed.wash, there.wash);
 });
 
-test('pause freezes a move where it is; play carries it on', async t => {
+test3d('pause freezes a move where it is; play carries it on', async t => {
   t.after(teardownFakeDom);
   const { player, at, advance, renderer } = await harness();
   const i = at(e => e.type === 'camera' && e.move === 'push');
@@ -114,7 +119,7 @@ test('pause freezes a move where it is; play carries it on', async t => {
   assert.notDeepEqual(renderer.snapshot().view, frozen);
 });
 
-test('a step taken while paused still plays its move', async t => {
+test3d('a step taken while paused still plays its move', async t => {
   t.after(teardownFakeDom);
   const { player, at, advance, renderer } = await harness();
   const i = at(e => e.type === 'move' && e.area === 'DSC');
@@ -126,7 +131,7 @@ test('a step taken while paused still plays its move', async t => {
   assert.ok(renderer.snapshot().figures.ida.z > 2);
 });
 
-test('under reduced motion, moves and crosses are cuts: nothing is left moving', async t => {
+test3d('under reduced motion, moves and crosses are cuts: nothing is left moving', async t => {
   t.after(teardownFakeDom);
   const { player, at, renderer } = await harness({ reducedMotion: true });
   for (const pick of [e => e.move === 'push', e => e.move === 'pan', e => e.move === 'pull', e => e.type === 'move']) {
@@ -138,7 +143,7 @@ test('under reduced motion, moves and crosses are cuts: nothing is left moving',
   }
 });
 
-test('dialogue is real text in the page, announced politely; the canvas is hidden from assistive tech', async t => {
+test3d('dialogue is real text in the page, announced politely; the canvas is hidden from assistive tech', async t => {
   t.after(teardownFakeDom);
   const { player, at, renderer } = await harness();
   player.goTo(at(e => e.type === 'line' && e.text === 'Long live the queen.'));
@@ -150,7 +155,7 @@ test('dialogue is real text in the page, announced politely; the canvas is hidde
   assert.equal(renderer.canvas.getAttribute('aria-hidden'), 'true');
 });
 
-test('a worn mask shows on the figure, and goes when taken off', async t => {
+test3d('a worn mask shows on the figure, and goes when taken off', async t => {
   t.after(teardownFakeDom);
   const { renderer, player } = await harness({ source: 'INT. STAGE\n\nIDA\nHi.' });
   player.goTo(player.length - 1);
@@ -162,7 +167,7 @@ test('a worn mask shows on the figure, and goes when taken off', async t => {
   assert.equal(renderer.figures.ida.mask.visible, false);
 });
 
-test('a match cut holds the outgoing framing until the new scene asks for another; a fade out ends in black', async t => {
+test3d('a match cut holds the outgoing framing until the new scene asks for another; a fade out ends in black', async t => {
   t.after(teardownFakeDom);
   const { player, at, advance, renderer } = await harness();
   const match = at(e => e.kind === 'match');
@@ -181,7 +186,7 @@ test('a match cut holds the outgoing framing until the new scene asks for anothe
   assert.equal(renderer.snapshot().veil, 1);
 });
 
-test('a scene that opens on FADE IN comes up out of black; a jump past the fade lands in the light', async t => {
+test3d('a scene that opens on FADE IN comes up out of black; a jump past the fade lands in the light', async t => {
   t.after(teardownFakeDom);
   const { player, advance, renderer } = await harness();
   player.goTo(0);
@@ -194,4 +199,47 @@ test('a scene that opens on FADE IN comes up out of black; a jump past the fade 
   const fresh = await harness();
   fresh.player.goTo(5);
   assert.equal(fresh.renderer.snapshot().veil, 0);
+});
+
+/** Whether a figure's face is towards the camera: its eyes nearer the lens than its head's centre. */
+function faceTowardsCamera(renderer, key) {
+  const figure = renderer.figures[key];
+  figure.group.updateMatrixWorld(true);
+  const [head, eye] = [figure.group.children[2], figure.face.children[0]].map(o => o.getWorldPosition(o.position.clone()));
+  const cam = renderer.camera.position;
+  return eye.distanceTo(cam) < head.distanceTo(cam);
+}
+
+test3d('a figure has a face, so a turn changes what the camera sees', async t => {
+  t.after(teardownFakeDom);
+  const { player, advance, renderer } = await harness({
+    source: 'INT. STAGE\n\nIDA enters.\n\nBEN enters.\n\nBEN turns away.\n\nBEN turns to IDA.\n\nIDA\nHi.\n\nBEN\nHi.',
+  });
+  const look = i => { player.goTo(i); advance(5000); return faceTowardsCamera(renderer, 'ben'); };
+  // The wide camera never moves here: only Ben turns.
+  assert.equal(look(1), true); // he enters facing the house
+  assert.equal(look(2), false); // turned away, the camera sees the back of his head
+  // Turned to Ida, stage right of him (-x), his face points that way.
+  look(3);
+  const figure = renderer.figures.ben;
+  const eye = figure.face.children[0].getWorldPosition(figure.face.children[0].position.clone());
+  const head = figure.group.children[2].getWorldPosition(figure.group.children[2].position.clone());
+  assert.ok(Math.sign(eye.x - head.x) === Math.sign(renderer.figures.ida.place.x - figure.place.x));
+});
+
+test3d('a worn mask sits over the face, on the front of the head', async t => {
+  t.after(teardownFakeDom);
+  const { renderer, player } = await harness({ source: 'INT. STAGE\n\nIDA\nHi.' });
+  player.goTo(player.length - 1);
+  const figure = renderer.figures.ida;
+  figure.mask.geometry.computeBoundingBox();
+  const box = figure.mask.geometry.boundingBox.clone().applyMatrix4(figure.mask.matrix.clone().makeRotationFromEuler(figure.mask.rotation));
+  assert.ok(box.min.z > -1e-6, `mask reaches back to z=${box.min.z}`);
+  // Every feature of the face is inside the shell, so the mask covers it.
+  const shell = figure.mask.geometry.parameters.radius;
+  for (const feature of figure.face.children) {
+    const offset = feature.position.clone().sub(figure.mask.position);
+    const reach = feature.geometry.parameters.radius ?? feature.geometry.parameters.height / 2;
+    assert.ok(offset.length() + reach < shell, `${offset.length() + reach} vs ${shell}`);
+  }
 });

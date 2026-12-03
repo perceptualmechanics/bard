@@ -103,6 +103,18 @@ test('lights: up, down, blackout, a spot on someone and on an area', () => {
   ]);
 });
 
+test('masks: put on and taken off by someone on stage; by someone off, it stays action and says so', () => {
+  const { events, diagnostics } = staged('MARA puts on the queen mask.\n\nMARA removes the mask.\n\nTOMAS exits.\n\nTOMAS puts on the fool mask.');
+  assert.deepEqual(events, [
+    { type: 'mask', key: 'mara', mask: 'queen', text: 'MARA puts on the queen mask' },
+    { type: 'unmask', key: 'mara', text: 'MARA removes the mask' },
+    { type: 'exit', keys: ['tomas'], text: 'TOMAS exits' },
+    { type: 'chorus', text: 'TOMAS puts on the fool mask.' },
+  ]);
+  assert.equal(diagnostics.length, 1);
+  assert.match(diagnostics[0].message, /TOMAS isn't on stage/);
+});
+
 test('beats: in action, as a bare line, and inside dialogue, where they split the speech', () => {
   const { events, diagnostics } = staged('(beat)\n\nPause.\n\nMARA\nI came back.\n(beat)\nFor the keys.\n(pause)');
   assert.deepEqual(events, [
