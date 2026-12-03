@@ -23,6 +23,11 @@ export class FakeElement {
   setAttribute(name, value) { this._attrs[name] = value; }
   getAttribute(name) { return this._attrs[name]; }
   appendChild(child) { child.parentElement = this; this.children.push(child); return child; }
+  replaceChildren(...nodes) {
+    this.children = [];
+    this._text = '';
+    nodes.forEach(n => this.appendChild(n));
+  }
   remove() {
     if (!this.parentElement) return;
     const i = this.parentElement.children.indexOf(this);
@@ -58,6 +63,7 @@ export function installFakeDom() {
   const head = new FakeElement('head');
   global.document = {
     createElement: (tag) => new FakeElement(tag),
+    createTextNode: (text) => Object.assign(new FakeElement('#text'), { _text: text }),
     head,
   };
   global.requestAnimationFrame = (fn) => fn();

@@ -6,7 +6,7 @@
  * @typedef {{ area: string } | { beside: string, of: Place|null }} Place
  *   `beside` keeps a snapshot of where the other one stood when the cross was
  *   made, so a later move of theirs doesn't drag this figure along.
- * @typedef {{ shot: 'wide'|'close'|'angle'|'insert'|'pov', subject: string|null, area: string|null }
+ * @typedef {{ shot: 'wide'|'medium'|'close'|'extreme'|'angle'|'insert'|'pov', subject: string|null, area: string|null }
  *   | { shot: 'pan', subject: string|null, area: string|null, from: Camera }} Camera
  *   A null subject and area is the whole stage. A pan keeps the framing it
  *   pivoted from, because a pan turns the camera where it stands.
@@ -17,6 +17,10 @@
  */
 
 const WIDE = { shot: 'wide', subject: null, area: null };
+
+// Shot sizes, wide to tight. A push in goes one size tighter on what it
+// frames; a push in on someone new goes to a close shot of them.
+const TIGHTER = { wide: 'medium', medium: 'close', angle: 'close', insert: 'close', pov: 'close', pan: 'close', close: 'extreme', extreme: 'extreme' };
 
 /**
  * The stage as a scene opens: empty, lit, in a wide shot. If the scene's first
@@ -36,12 +40,21 @@ export function openingStage(scene) {
 
 const without = (record, keys) => Object.fromEntries(Object.entries(record).filter(([k]) => !keys.includes(k)));
 
+function pushIn(camera, e) {
+  const named = 'subject' in e || 'area' in e;
+  const subject = named ? e.subject ?? null : camera.subject;
+  const area = named ? e.area ?? null : camera.area;
+  // Pushing in on the whole stage closes in on its centre.
+  if (!subject && !area) return { shot: 'wide', subject: null, area: 'C' };
+  const same = subject === camera.subject && area === camera.area;
+  return { shot: same ? TIGHTER[camera.shot] : 'close', subject, area };
+}
+
 function cameraAfter(camera, e) {
   const subject = e.subject ?? null;
   const area = e.area ?? null;
-  const named = 'subject' in e || 'area' in e;
   switch (e.move) {
-    case 'push': return named ? { shot: 'close', subject, area } : { shot: 'close', subject: camera.subject, area: camera.area };
+    case 'push': return pushIn(camera, e);
     case 'pull': return WIDE;
     case 'pan': return { shot: 'pan', subject, area, from: camera.shot === 'pan' ? camera.from : camera };
     default: return { shot: e.shot, subject, area };
