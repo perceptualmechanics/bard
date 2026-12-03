@@ -15,8 +15,6 @@ const anyCase = s => [...s].map(ch => {
 // Longest first, so "upstage left" wins over "upstage" and "MARA JANE" over "MARA".
 const alternation = words => [...words].sort((a, b) => b.length - a.length).map(anyCase).join('|');
 
-const AREA_OF = new Map(Object.entries(STAGE_AREAS)
-  .flatMap(([key, { say }]) => say.map(phrase => [phrase.toLowerCase(), key])));
 
 // Anything up to the end of the sentence: a thing the stage doesn't model.
 const THING = '[^.!?]*[^.!?\\s]';
@@ -63,7 +61,16 @@ function openings() {
   return [...new Set(leads.map(w => (shared(w[0]) ? w.slice(0, 1) : w).join(' ')))]
     .map(lead => new RegExp(`^${escape(lead)}(?![A-Za-z])`));
 }
-const OPENINGS = openings();
+
+// Built on first use, not at import: a module that runs nothing when loaded
+// is one a bundler can leave out whole for a consumer that never parses.
+let shared;
+function vocabulary() {
+  return shared ??= {
+    areaOf: new Map(Object.entries(STAGE_AREAS).flatMap(([key, { say }]) => say.map(phrase => [phrase.toLowerCase(), key]))),
+    openings: openings(),
+  };
+}
 
 /**
  * Compile the table against a script's cast.
@@ -74,6 +81,7 @@ const OPENINGS = openings();
  * } | { attempted: true, said: string, why: string }}
  */
 export function directionSpotter(castNames) {
+  const { areaOf: AREA_OF, openings: OPENINGS } = vocabulary();
   const keyOf = new Map(Object.entries(castNames).map(([key, name]) => [name.toLowerCase(), key]));
   const names = keyOf.size ? alternation(keyOf.keys()) : null;
   const areas = alternation(AREA_OF.keys());

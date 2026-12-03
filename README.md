@@ -2,6 +2,52 @@
 
 A script-to-performance engine. Write what happens; bard.js performs it.
 
+## Quick start: a scene with directions
+
+Write the scene as you would on the page, stage and camera directions included:
+
+```
+INT. A BARE STAGE - NIGHT
+
+LIGHTS UP.
+
+MARA crosses downstage left.
+
+MARA
+Is anyone there?
+
+TOMAS enters.
+
+CLOSE ON MARA.
+
+TOMAS
+Only me.
+
+BLACKOUT.
+```
+
+Then play it on the 3D stage (it needs `npm install three`; the engine itself
+needs nothing):
+
+```js
+import { compileFountainScript, Player } from 'bardjs';
+import { ThreeRenderer } from 'bardjs/renderers/three';
+
+const script = compileFountainScript(source);
+const renderer = new ThreeRenderer({
+  cast: { mara: { name: 'Mara', color: '#c9a227' }, tomas: { name: 'Tomas', color: '#3a6b8a' } },
+});
+const player = new Player(script, renderer);
+player.mount(document.querySelector('#stage')); // a box with a size: the stage fills it
+player.play();
+```
+
+The stage opens dark, because its first light cue brings the lights up. Mara
+crosses, speaks, and the camera comes in close on her when Tomas answers. Then
+the lights go out. Nothing is generated: bard.js stages what is written, and
+only that. `demo/staging/` plays a longer scene that uses every direction
+below, on either renderer.
+
 ## The amphitheater, not the studio
 
 The root of this framework is deliberately the oldest form of staged drama
@@ -13,11 +59,11 @@ else does, on purpose:
 - **exit** — one or more actors leave it
 - **line** — an actor present on stage speaks
 
-That's the whole vocabulary of v0.1. There is no camera (there is no
+That's the whole vocabulary of v0.1. There is no camera in it (there is no
 camera in an amphitheater — the audience has one fixed seat), no blocking
 coordinates, no lighting design, no sets beyond "which scene this is."
-Those are real, worthwhile things, and they're deliberately left for a
-later layer to add on top of this one, once the root actually works.
+Those are real, worthwhile things, so they're a layer on top of this one,
+not part of the root: see "Staging" below.
 
 A fifth event, **intermission**, marks the gap between one performed piece
 and the next in a single sitting — a day of back-to-back plays is itself
@@ -39,6 +85,107 @@ director, a cinematographer, a cast, an editor to reinterpret. bard.js is
 for the opposite premise — the script *is* the performance, immediately,
 with nothing standing between writing it and seeing it happen.
 
+## Staging: the writer's directions
+
+Screenplays have a camera grammar (shots, moves, transitions) and plays have
+a stage grammar (entrances, exits, crosses to the nine stage areas, lights,
+beats). bard.js stages both, using the real terms and inventing none. Every
+direction it knows is in one table, `DIRECTIONS` in `src/directions.js`,
+and this is that table:
+
+| Write | For example | Stages as |
+| --- | --- | --- |
+| `CLOSE ON {subject}` | `CLOSE ON MARA.` | a close shot: head and shoulders |
+| `ANGLE ON {subject}` | `ANGLE ON THE DOOR.` | a medium shot from off to one side |
+| `WIDE ON {subject}` | `WIDE ON THE STAGE.` | a wide shot |
+| `INSERT[:] {subject}` | `INSERT: THE LETTER.` | a close look down at a spot |
+| `POV {who}` | `POV TOMAS.` | from their eyes, looking where they face |
+| `{who}'S POV` | `MARA'S POV.` | the same |
+| `PUSH IN[ ON {subject}]` | `PUSH IN ON MARA.` | the camera moves in, one shot size tighter |
+| `PULL BACK` | `PULL BACK.` | the camera moves back to the wide shot |
+| `PAN TO {subject}` | `PAN TO TOMAS.` | the camera turns, where it stands, to the subject |
+| `CUT TO:` | | a hard cut to the next scene |
+| `SMASH CUT TO:` | | a hard cut with no hold before it |
+| `MATCH CUT TO:` | | the next scene opens in the same framing |
+| `DISSOLVE TO:` | | the last frame fades off the next scene |
+| `FADE IN:` | | up out of black |
+| `FADE OUT.` | | down to black |
+| `FADE TO BLACK.` | | the same |
+| `{who} enters` | `Tomas enters.` | an entrance (Fountain otherwise enters people only when they speak) |
+| `{who} (exits\|leaves)[ {area}]` | `MARA exits stage left.` | an exit, towards that side if named |
+| `{who} crosses [to ]{area}` | `MARA crosses downstage left.` | a cross to one of the nine areas |
+| `{who} crosses to {target}` | `TOMAS crosses to MARA.` | a cross to stand beside someone |
+| `{who} turns (to\|toward\|towards) {target}` | `MARA turns to TOMAS.` | a turn to face someone |
+| `{who} turns away` | `Tomas turns away.` | a turn upstage, away from the house |
+| `LIGHTS UP` | `LIGHTS UP.` | the stage lights come up (and any spot goes out) |
+| `LIGHTS DOWN` | `LIGHTS DOWN.` | the stage lights go down, not out |
+| `BLACKOUT` | `BLACKOUT.` | every light out, at once |
+| `SPOT ON {subject}` | `SPOT ON MARA.` | a spot on someone, or on an area, that follows them |
+| `(beat)` | | a beat: the Player's shortest hold |
+| `(pause)` | | a pause: two beats |
+| `Beat` | `Beat.` | a beat |
+| `Pause` | `Pause.` | a pause |
+
+`{who}` and `{target}` are characters in the script's cast (anyone with a
+cue anywhere in it, in any case). `{area}` is one of the nine stage areas,
+from the actor's view facing the house: `upstage left`, `upstage center` (or
+`upstage`), `upstage right`, `stage left`, `center stage` (or `center`),
+`stage right`, `downstage left`, `downstage center` (or `downstage`),
+`downstage right`, or the usual abbreviations (`USL` … `DSR`). `{subject}` is
+a character, an area, or anything else. `[ … ]` is optional and `(a|b)` is
+either word.
+
+How lines are read:
+
+- **A direction opens a line and ends with its sentence.** Whatever follows
+  stays action, so `CLOSE ON MARA. She does not look up.` is a shot and then
+  the action. Directions can follow one another (`Beat. LIGHTS DOWN.`).
+- **Camera, transition and light cues are written in capitals**, as
+  screenplays write them, and only match that way: `Close on midnight, the
+  bar empties.` stays action.
+- **Anything not recognised stays action, exactly as before.** `Mara crosses
+  her arms.` is action. To keep a line that looks like a direction as action,
+  force it with `!`.
+- **A line that tries a direction and misses gets a warning** in
+  `script.diagnostics`, and stays action. Examples: `LIGHTS FLICKER.`, `CLOSE
+  ON` with no subject, `Mara crosses to TOMMAS.` with a name not in the cast.
+- **Someone who isn't on stage:**
+  - a shot or spot on them frames, or lights, the whole stage
+  - a cross by them brings them on first
+  - a turn involving them stays action
+  - an exit by someone already gone stages nothing
+
+  Each of these says so with a warning.
+- **A thing the stage doesn't model** (`ANGLE ON THE DOOR`, `INSERT: THE
+  LETTER`) frames the area it names, or the whole stage. The 3D renderer
+  shows the writer's words as the caption, so the shot still reads. No props
+  are invented.
+- **A jump lands with everything set.** `prev` and `goTo` land with the
+  camera, the blocking and the lights as playing to that point would have
+  left them, set at once, as entrances and masks already are.
+
+### What is bard.js's own
+
+The terms are the traditions'. These parts are ours, and are starting rules,
+not film or stage grammar:
+
+- **Spotting directions inside action text.** Fountain itself parses only
+  transitions. The patterns above, and where a line is allowed to match, are
+  bard.js's.
+- **The default camera.** In a scene with no camera directions at all, the
+  3D renderer opens on a wide shot, then cuts to a medium shot on whoever
+  speaks after each change of speaker. A scene with even one camera direction
+  is shot only as written, and the writer's shots always win
+  (`src/renderers/three/coverage.js`).
+- **Dark openings.** A scene whose first light cue is `LIGHTS UP` opens
+  dark, since the writer said the lights come up. Any other scene opens lit.
+- **Our readings of a few terms:**
+  - `PUSH IN` goes one shot size tighter (wide, medium, close, extreme close).
+  - A match cut holds the outgoing framing until the new scene asks for
+    another.
+  - `FADE IN:` and `FADE OUT.` are read even though Fountain leaves them to
+    action.
+
 ## Architecture
 
 - **`Player`** walks a compiled `{ scenes, timeline }` script one event at
@@ -48,12 +195,26 @@ with nothing standing between writing it and seeing it happen.
   about how anything is drawn.
 - **A renderer** is any object with (some subset of) `mount`,
   `onSceneChange`, `onChorus`, `onEnter`, `onExit`, `onLine`, `onMask`,
-  `onUnmask`, `onIntermission`, `onEnd`, `dispose`. `Player` calls whichever
-  methods exist and skips the rest.
+  `onUnmask`, `onIntermission`, `onEnd`, `dispose`, and for staging,
+  `onStage`, `onTransition`, `onBeat`, `onPause` and `onResume`. `Player`
+  calls whichever methods exist and skips the rest, so a renderer that knows
+  nothing of staging plays a directed scene as before, less the directions.
+  - `onStage(stage, { event, instant, duration })` comes after every event,
+    with the whole stage as it now stands: cast, masks, places, facing,
+    lights, camera and the last speaker (the shape is in `src/stage.js`).
+    `instant` is true while a jump replays the scene. `duration` is how long
+    the Player holds this beat, so a move can take exactly that long.
+  - `onSceneChange` also gets `{ stage }`, the stage the scene opens on.
+- **`src/stage.js`** is that stage model, folded event by event. `Player`
+  uses it to land a jump; renderers can draw from it.
 - **`renderers/dom`** ships the reference renderer: ASCII masks, cowsay-
   style speech bubbles, a caption line for the chorus. It's the "bare
-  stage" version on purpose — a richer renderer (Three.js figures, a real
-  camera) is a second renderer, not a rewrite of this one.
+  stage" version on purpose, and takes only the cheap part of staging:
+  - fades and dissolves fade the stage
+  - the areas order the row left, center and right, as the house sees it
+  - the lights dim the figures, and a spot keeps one lit
+- **`renderers/three`** is the second renderer: see below. Three.js is an
+  optional peer dependency, imported only by this renderer.
 - **`compile.js`** turns scenes into the flat timeline `Player` walks.
   `compileLegacyScene`/`compileLegacyScript` exist purely to migrate
   perceptualmechanics' own pre-bard.js theater.js scenes (already-written
@@ -61,7 +222,47 @@ with nothing standing between writing it and seeing it happen.
   without hand-transcribing a single line of dialogue.
 - **`fountain.js`** turns a Fountain-subset text document into the same
   scene shape `compile.js` expects — see "Authoring a scene (Fountain)"
-  below.
+  below. It spots directions with `spotting.js`, from the table in
+  `directions.js`.
+
+## The 3D renderer
+
+```sh
+npm install three
+```
+
+```js
+import { ThreeRenderer } from 'bardjs/renderers/three';
+const renderer = new ThreeRenderer({ cast }); // the same cast config as DomRenderer
+```
+
+It mounts into a box with a size and fills it.
+
+- **The stage.** A floor marked in the nine areas, a house of seats beyond
+  its edge (what a POV of someone facing out sees), and simple robed figures
+  in each cast member's colour. A worn archetype mask shows on the face, in
+  its own colour, with its glyph on it.
+- **The camera.** Each shot is framed from the lens and the figure's own
+  proportions, so a close shot holds head and shoulders on any screen.
+  - Push, pull and pan glide over the beat's dwell; every other shot cuts.
+  - A cross takes its beat. Stepping on mid-move lands everything where a
+    jump would, and pause freezes it where it is.
+- **Transitions:**
+  - cut and smash cut are hard cuts, a smash cut with no hold before it
+  - a match cut keeps the framing
+  - a dissolve fades the last frame off the next scene
+  - fades go through black
+- **Lights.** Up and down fade over the beat; a blackout is instant. A spot
+  follows its figure.
+- **Text.** Dialogue, the chorus and the scene heading are real text in a
+  DOM overlay, with a polite live region. The live region also reads out what
+  the directions do, in the writer's words ("MARA crosses downstage left").
+  The canvas is `aria-hidden`.
+- **Reduced motion.** With `prefers-reduced-motion` (or `reducedMotion: true`
+  in the config), every move and cross is a cut, a dissolve is a cut, and a
+  fade is a brief change of light.
+- **Inspection.** `renderer.snapshot()` returns what is on screen as numbers
+  (framing, camera, figures, lights), which is what the tests check.
 
 ## Authoring a scene (native format)
 
@@ -179,25 +380,36 @@ passed (title page and comments included), or `null` for the script as a
 whole. An **error** means part of the script won't stage as written: a
 parenthetical with no dialogue after it, an unclosed `/*` or `[[`, a bare
 `@` cue, or a script with nothing to stage. A **warning** means it stages
-but something was dropped or reread: a transition, dual dialogue played in
-turn, or a lone uppercase line that reads like a cue with no dialogue.
+but something was dropped or reread: a transition bard.js doesn't know
+(played as a cut), dual dialogue played in turn, a lone uppercase line that
+reads like a cue with no dialogue, or a direction that couldn't stage as
+written (see "Staging" above).
 
-Deliberately out of scope, the same "modern amenities, later" way the root
-vocabulary itself is scoped: transitions (no camera to cut on, parsed and
-dropped), dual dialogue (bard.js's timeline has no "at the same time"),
-rich text emphasis (stripped to plain text — no renderer here does rich
-text), and mid-scene exits (Fountain has no structured "character leaves"
-event; only entrances are unambiguous enough to derive).
+Transitions, and the stage and camera directions in the table above, are
+staged; `MARA exits.` closes Fountain's gap of having no exit. Deliberately
+out of scope: dual dialogue (bard.js's timeline has no "at the same time")
+and rich text emphasis (stripped to plain text — no renderer here does rich
+text).
 
-## Roadmap past v0.1 (not built yet, in rough order)
+## Running the demos and tests
 
-1. Richer event types once there's a renderer that can use them: real
-   blocking positions, camera cuts/moves, sound cues.
+```sh
+npm test                 # the engine, both renderers headless (node --test)
+npm ci && npx playwright install chromium
+npm run test:e2e         # the demos in a real browser: screenshots, axe, reduced motion
+node e2e/serve.js        # then open http://127.0.0.1:4173/demo/
+```
+
+## Roadmap past v0.1 (in rough order)
+
+1. ~~Richer event types once there's a renderer that can use them: real
+   blocking positions, camera cuts/moves~~ — landed: see "Staging" above.
+   Sound cues are still to come.
 2. ~~A text-based authoring layer on top of the same event model~~ — landed:
    see "Authoring a scene (Fountain)" above. The subset covers everything
    a bard.js scene can represent; a fuller Fountain implementation (dual
    dialogue, mid-scene stage directions) would need richer events from (1)
    first, not a bigger parser.
-3. A second renderer (Three.js, simple rigged figures, a movable camera)
-   as the actual proof that "renderer-agnostic" is real and not just a
-   claim with one implementation behind it.
+3. ~~A second renderer (Three.js, simple figures, a movable camera) as
+   the actual proof that "renderer-agnostic" is real~~ — landed:
+   `renderers/three`.

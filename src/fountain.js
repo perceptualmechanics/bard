@@ -121,13 +121,14 @@ function stripComments(source) {
 
 /** @returns {{ meta: Record<string,string>|null, start: number }} start is the first body line's index */
 // Directions that need no cast, for telling an opening "FADE IN:" from a
-// title-page key that happens to have the same shape.
-const spotUncast = directionSpotter({});
+// title-page key that happens to have the same shape. Built on first use.
+let spotUncast;
 
 function extractTitlePage(lines) {
   const meta = {};
   let key = null;
   let i = 0;
+  spotUncast ??= directionSpotter({});
   if (spotUncast(lines[0]?.trim() ?? '')?.row?.event.type === 'transition') return { meta: null, start: 0 };
   while (i < lines.length && lines[i].trim() !== '') {
     const more = key && lines[i].match(TITLE_CONTINUATION_RE);

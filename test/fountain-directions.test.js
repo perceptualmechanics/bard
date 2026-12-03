@@ -23,7 +23,8 @@ test('every row of the vocabulary table stages its own example', () => {
 });
 
 test('the README lists every row of the vocabulary table', () => {
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  // A | inside a markdown table cell is written \|.
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replaceAll('\\|', '|');
   for (const row of DIRECTIONS) assert.ok(readme.includes(`\`${row.say}\``), row.say);
 });
 
