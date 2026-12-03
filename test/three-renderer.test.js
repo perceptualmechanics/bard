@@ -114,6 +114,18 @@ test('pause freezes a move where it is; play carries it on', async t => {
   assert.notDeepEqual(renderer.snapshot().view, frozen);
 });
 
+test('a step taken while paused still plays its move', async t => {
+  t.after(teardownFakeDom);
+  const { player, at, advance, renderer } = await harness();
+  const i = at(e => e.type === 'move' && e.area === 'DSC');
+  player.goTo(i - 1);
+  player.pause();
+  player.next();
+  advance(dwell(player.script.timeline[i].event) + 16);
+  assert.equal(renderer.snapshot().animating, false);
+  assert.ok(renderer.snapshot().figures.ida.z > 2);
+});
+
 test('under reduced motion, moves and crosses are cuts: nothing is left moving', async t => {
   t.after(teardownFakeDom);
   const { player, at, renderer } = await harness({ reducedMotion: true });
@@ -167,4 +179,19 @@ test('a match cut holds the outgoing framing until the new scene asks for anothe
   player.next();
   advance(5000);
   assert.equal(renderer.snapshot().veil, 1);
+});
+
+test('a scene that opens on FADE IN comes up out of black; a jump past the fade lands in the light', async t => {
+  t.after(teardownFakeDom);
+  const { player, advance, renderer } = await harness();
+  player.goTo(0);
+  assert.equal(renderer.snapshot().veil, 1);
+  advance(dwell(player.script.timeline[0].event));
+  assert.equal(renderer.snapshot().veil, 0);
+  player.goTo(5);
+  assert.equal(renderer.snapshot().veil, 0);
+
+  const fresh = await harness();
+  fresh.player.goTo(5);
+  assert.equal(fresh.renderer.snapshot().veil, 0);
 });

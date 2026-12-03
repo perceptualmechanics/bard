@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>bard.js: staging demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #000; color: #ece6da; font-family: 'Courier New', Courier, monospace; }
+    body { display: flex; flex-direction: column; }
+    header { padding: .9rem 1.25rem .6rem; text-align: center; }
+    h1 { font: normal clamp(1.3rem, 3vw, 1.9rem) 'Times New Roman', serif; letter-spacing: .05em; }
+    h1 span { display: block; font: .7rem 'Courier New', monospace; letter-spacing: .25em;
+      text-transform: uppercase; color: #b8b1a4; margin-top: .35rem; }
+    main { position: relative; flex: 1; min-height: 0; }
+    /* The DOM renderer stacks its row and caption at the foot of the stage. */
+    #stage { position: absolute; inset: 0; }
+    #stage.dom { display: flex; flex-direction: column; justify-content: flex-end; gap: 1.25rem; padding: 6rem 1.5rem 2rem; }
+    footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem;
+      padding: .7rem 1rem 1rem; }
+    button, fieldset { background: transparent; color: #ece6da; font: .75rem 'Courier New', monospace;
+      letter-spacing: .05em; text-transform: uppercase; border: 1px solid #8a8378; }
+    button { padding: .45rem .85rem; cursor: pointer; }
+    button:hover, button:focus-visible { background: #1d1b18; border-color: #ece6da; }
+    :focus-visible { outline: 2px solid #e8c88a; outline-offset: 2px; }
+    fieldset { display: flex; gap: .7rem; padding: .3rem .7rem; }
+    legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    label { display: flex; align-items: center; gap: .3rem; cursor: pointer; }
+    #progress { min-width: 5.5rem; text-align: center; font-size: .7rem; color: #b8b1a4; }
+    #note { width: 100%; text-align: center; font-size: .7rem; color: #f0a8a0; }
+    #note:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>The Understudy<span>bard.js staging demo: the writer's directions, performed</span></h1>
+  </header>
+  <main>
+    <div id="stage"></div>
+  </main>
+  <footer>
+    <button type="button" data-act="prev">‹ prev</button>
+    <button type="button" data-act="play">▷ play</button>
+    <button type="button" data-act="next">next ›</button>
+    <button type="button" data-act="restart">↺ restart</button>
+    <span id="progress">start</span>
+    <fieldset>
+      <legend>Renderer</legend>
+      <label><input type="radio" name="renderer" value="three" checked/> 3D</label>
+      <label><input type="radio" name="renderer" value="dom"/> text</label>
+    </fieldset>
+    <p id="note" role="status"></p>
+  </footer>
+
+  <!-- No build step: the engine straight from source, and Three.js (only
+       ever loaded for the 3D renderer) pinned to the version package.json's
+       devDependencies test against, checked by its hash. -->
+  <script type="importmap">
+    { "imports": {
+        "bardjs": "../../src/index.js",
+        "bardjs/renderers/dom": "../../src/renderers/DomRenderer.js",
+        "bardjs/renderers/three": "../../src/renderers/three/ThreeRenderer.js",
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+      },
+      "integrity": {
+        "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js": "sha384-T/E3B9AvPtLn5PKD7aTSFqizQcA4kHDfU0lub7u0fvM4w9BMGcSb3yI7r5LqMAMn",
+        "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js": "sha384-drH6BueSlcvoXCwAqWkNJvXwu2Ax3mnGOmZnIXaomedIw+uXSP9Bf/XIUINgLUW+"
+      } }
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
