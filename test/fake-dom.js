@@ -20,6 +20,14 @@ export class FakeElement {
     this._text = '';
   }
   get classList() { return new FakeClassList(this); }
+  get childNodes() { return this.children; }
+  addEventListener() {}
+  insertBefore(child, before) {
+    const i = before ? this.children.indexOf(before) : -1;
+    child.parentElement = this;
+    if (i < 0) this.children.push(child); else this.children.splice(i, 0, child);
+    return child;
+  }
   setAttribute(name, value) { this._attrs[name] = value; }
   getAttribute(name) { return this._attrs[name]; }
   appendChild(child) { child.parentElement = this; this.children.push(child); return child; }
