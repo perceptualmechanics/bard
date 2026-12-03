@@ -128,8 +128,10 @@ and a mask never carries across scenes.
 ## Authoring a scene (Fountain)
 
 `src/fountain.js` compiles a *subset* of [Fountain](https://fountain.io) —
-scene headings, action, character cues and dialogue, parentheticals,
-transitions, notes, a title page — down to the same four-event vocabulary
+scene headings, action (forced with `!`), character cues and dialogue,
+parentheticals, lyrics (`~`), transitions, notes, sections and synopses
+(never staged: they're the writer's outline), a title page (any keys, values
+running on to indented lines) — down to the same four-event vocabulary
 `compileScript` already produces. Nothing in `Player` or the renderer
 contract changes; this is a second way to arrive at a `{ scenes, timeline }`
 script, not a new engine.
@@ -181,8 +183,7 @@ but something was dropped or reread: a transition, dual dialogue played in
 turn, or a lone uppercase line that reads like a cue with no dialogue.
 
 Deliberately out of scope, the same "modern amenities, later" way the root
-vocabulary itself is scoped — see `src/fountain.js`'s own header comment for
-the reasoning behind each: transitions (no camera to cut on, parsed and
+vocabulary itself is scoped: transitions (no camera to cut on, parsed and
 dropped), dual dialogue (bard.js's timeline has no "at the same time"),
 rich text emphasis (stripped to plain text — no renderer here does rich
 text), and mid-scene exits (Fountain has no structured "character leaves"

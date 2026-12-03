@@ -9,11 +9,14 @@ const UNCLOSED_OPENERS = [
   { token: '[[', message: 'Note opened with [[ is never closed with ]].' },
 ];
 
+// A marker counts only against the words it wraps (Fountain's rule), so
+// "5 * 3 * 2" keeps its asterisks; underscores also need a word edge, so
+// "a_b_c" keeps its.
 const EMPHASIS_RES = [
-  /\*\*\*([^*]+)\*\*\*/g,
-  /\*\*([^*]+)\*\*/g,
-  /\*([^*]+)\*/g,
-  /_([^_]+)_/g,
+  /\*\*\*(?=\S)([^*]*?\S)\*\*\*/g,
+  /\*\*(?=\S)([^*]*?\S)\*\*/g,
+  /\*(?=\S)([^*]*?\S)\*/g,
+  /(?<![A-Za-z0-9])_(?=\S)([^_]*?\S)_(?![A-Za-z0-9])/g,
 ];
 
 function cleanText(raw) {
@@ -33,10 +36,14 @@ const PAGE_BREAK_RE = /^=\s*=\s*=+\s*$/;
 
 const PARENTHETICAL_RE = /^\(([^)]*)\)\s*$/;
 
-const TITLE_PAGE_KEYS = new Set([
-  'title', 'credit', 'author', 'authors', 'source',
-  'notes', 'draft date', 'contact', 'copyright',
-]);
+// Sections (#) and synopses (=, but not the === of a page break) are the
+// writer's outline, which Fountain never prints.
+const OUTLINE_RE = /^(#|=(?!=))/;
+const FORCED_ACTION_RE = /^!(?!!)/;
+const LYRIC_RE = /^~\s*/;
+
+const TITLE_KEY_RE = /^([A-Za-z][A-Za-z0-9 '-]*):\s*(.*)$/;
+const TITLE_CONTINUATION_RE = /^(?: {3,}|\t)\s*(\S.*)$/;
 
 function isSceneHeading(line) {
   return SCENE_HEADING_RE.test(line) || FORCED_SCENE_RE.test(line);
@@ -53,7 +60,7 @@ function headingText(line) {
  * spaces, and a small set of punctuation don't count against it) with at
  * least one real letter in it, so a bare number or "---" can't qualify.
  * Extension (a trailing "(V.O.)", "(CONT'D)", etc.) and a trailing `^`
- * (dual dialogue, see file header) are parsed off before that check.
+ * (dual dialogue) are parsed off before that check.
  */
 function parseCueLine(rawLine) {
   let line = rawLine.trim();
@@ -71,6 +78,11 @@ function parseCueLine(rawLine) {
     /^[A-Z0-9 .'&#-]+$/.test(line);
 
   return { name: line, extension, forced, dual, valid: forced ? line.length > 0 : isAllCapsName };
+}
+
+/** A row with a lyric's ~ taken off: sung or spoken, it stages as words. */
+function sung(row) {
+  return row.trim().replace(LYRIC_RE, '');
 }
 
 function slugifyKey(name) {
@@ -109,11 +121,14 @@ function stripComments(source) {
 /** @returns {{ meta: Record<string,string>|null, start: number }} start is the first body line's index */
 function extractTitlePage(lines) {
   const meta = {};
+  let key = null;
   let i = 0;
   while (i < lines.length && lines[i].trim() !== '') {
-    const m = lines[i].match(/^([A-Za-z '-]+):\s*(.*)$/);
-    if (!m || !TITLE_PAGE_KEYS.has(m[1].trim().toLowerCase())) return { meta: null, start: 0 };
-    meta[m[1].trim().toLowerCase()] = m[2].trim();
+    const more = key && lines[i].match(TITLE_CONTINUATION_RE);
+    const m = !more && lines[i].match(TITLE_KEY_RE);
+    if (more) meta[key] = meta[key] ? `${meta[key]}\n${more[1].trim()}` : more[1].trim();
+    else if (m) { key = m[1].trim().toLowerCase(); meta[key] = m[2].trim(); }
+    else return { meta: null, start: 0 };
     i++;
   }
   if (i === 0) return { meta: null, start: 0 };
@@ -126,7 +141,8 @@ function splitBlocks(lines, lineOf, start) {
   const blocks = [];
   let cur = null;
   for (let i = start; i < lines.length; i++) {
-    if (lines[i].trim() === '') {
+    const row = lines[i].trim();
+    if (row === '' || OUTLINE_RE.test(row)) {
       cur = null;
     } else {
       if (!cur) { cur = { rows: [], lines: [] }; blocks.push(cur); }
@@ -193,6 +209,12 @@ export function parseFountainScript(source) {
   for (const { rows, lines } of blocks) {
     const first = rows[0].trim();
 
+    if (FORCED_ACTION_RE.test(first)) {
+      ensureScene();
+      scene.events.push({ type: 'chorus', text: cleanText(rows.map(l => sung(l).replace(FORCED_ACTION_RE, '')).join(' ')) });
+      continue;
+    }
+
     if (isSceneHeading(first)) {
       scene = { slug: headingText(first), cast: new Set(), events: [] };
       onStage = scene.cast;
@@ -246,7 +268,7 @@ export function parseFountainScript(source) {
           pending = { text: row, line: lines[i + 1] };
           mask = slugifyKey(paren[1]);
         } else {
-          buf.push(row);
+          buf.push(sung(row));
           pending = null;
         }
       });
@@ -262,7 +284,7 @@ export function parseFountainScript(source) {
     }
 
     ensureScene();
-    scene.events.push({ type: 'chorus', text: cleanText(rows.map(l => l.trim()).join(' ')) });
+    scene.events.push({ type: 'chorus', text: cleanText(rows.map(sung).join(' ')) });
   }
 
   if (!scenes.some(s => s.events.length)) {

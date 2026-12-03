@@ -38,7 +38,7 @@ function sameStage(a, b) {
 
 export class Player {
   /**
-   * @param {{ scenes: any[], timeline: { sceneIndex: number, event: object }[] }} script
+   * @param {{ scenes: any[], timeline: { sceneIndex: number, event: import('./compile.js').TimelineEvent }[] }} script
    * @param {object} renderer
    * @param {{ onAdvance?: (info: {index:number,length:number})=>void, onEnd?: ()=>void }} [hooks]
    */
@@ -89,12 +89,14 @@ export class Player {
     return this.playing ? this.pause() : this.play();
   }
 
+  // At either end there's nowhere to step: goTo would clamp back onto the
+  // beat already showing and play it again (and at the end, end again).
   next() {
-    return this.goTo(this.index + 1);
+    return this.isAtEnd ? this : this.goTo(this.index + 1);
   }
 
   prev() {
-    return this.goTo(this.index - 1);
+    return this.index <= 0 ? this : this.goTo(this.index - 1);
   }
 
   /**

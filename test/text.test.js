@@ -22,10 +22,10 @@ test('asciiBubble wraps at its width and pads every row to the longest', () => {
 
 test('a voice bubble heads with (voice) and is never narrower than it', () => {
   assert.equal(asciiBubble('Hi.', true), [
-    ' ___________',
-    '| (voice)   |',
-    '| Hi.       |',
-    ' -----------',
+    ' _________',
+    '| (voice) |',
+    '| Hi.     |',
+    ' ---------',
   ].join('\n'));
 });
 

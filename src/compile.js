@@ -8,6 +8,8 @@
  * @typedef {{ type: 'mask', key: string, mask: string }} MaskEvent
  * @typedef {{ type: 'unmask', key: string }} UnmaskEvent
  * @typedef {ChorusEvent|EnterEvent|ExitEvent|LineEvent|MaskEvent|UnmaskEvent} StageEvent
+ * @typedef {{ type: 'intermission' }} IntermissionEvent  the compiler's own, between scenes
+ * @typedef {StageEvent|IntermissionEvent} TimelineEvent
  */
 
 /**

@@ -1,6 +1,9 @@
 
 import { asciiBubble } from '../text.js';
 
+// The figure anyone without a cast entry, or without an idle mask, wears.
+const DEFAULT_FIGURE = ['(o)', '/|\\', '/ \\'];
+
 function escapeHtml(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -118,7 +121,7 @@ export class DomRenderer {
       const pre = document.createElement('pre');
       pre.className = 'bard-mask';
       if (person.color) pre.style.color = person.color;
-      pre.textContent = (person.masks?.idle || ['(o)', '/|\\', '/ \\']).join('\n');
+      pre.textContent = (person.masks?.idle || DEFAULT_FIGURE).join('\n');
       const name = document.createElement('div');
       name.className = 'bard-name';
       name.textContent = person.name || key;
@@ -178,7 +181,7 @@ export class DomRenderer {
     const el = this.actorEls[key];
     if (el) {
       const pre = el.querySelector('pre.bard-mask');
-      if (pre) pre.textContent = (person.masks?.[mask] || person.masks?.idle || ['(o)', '/|\\', '/ \\']).join('\n');
+      if (pre) pre.textContent = (person.masks?.[mask] || person.masks?.idle || DEFAULT_FIGURE).join('\n');
     }
 
     const announce = `${person.name || key}${voice ? ' (voice)' : ''}: ${text}`;
