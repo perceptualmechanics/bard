@@ -1,40 +1,32 @@
+import { openingStage, stageAfter, sameStage } from './stage.js';
+
 const MIN_DUR = 1900;
 const MAX_DUR = 40000;
 const MS_PER_CHAR = 55;
 const INTERMISSION_DUR = 4400;
 
-// What stands on stage after `event`: who, in the order they came on (the
-// order a renderer lays them out in), and the mask each one is wearing. An
-// exit takes its mask off stage with it, and a mask goes only on someone
-// standing there, as a renderer can only draw it on a figure it has.
-function stageAfter(stage, event) {
-  const { cast, masks } = stage;
+// Events that leave the stage different. A jump replays these, and only these:
+// a line or a transition is a moment, played once, never again on a jump.
+const REPLAYED = new Set(['enter', 'exit', 'mask', 'unmask', 'move', 'turn', 'light', 'camera']);
+
+/**
+ * How long the reel holds on `event` before the next. A beat is the shortest
+ * hold the Player gives anything, a pause two of them, and a smash cut holds
+ * for nothing: it lands on the next scene at once.
+ */
+export function dwell(event) {
   switch (event.type) {
-    case 'enter':
-      return { cast: [...cast, ...event.keys.filter(k => !cast.includes(k))], masks };
-    case 'exit':
-      return {
-        cast: cast.filter(k => !event.keys.includes(k)),
-        masks: Object.fromEntries(Object.entries(masks).filter(([k]) => !event.keys.includes(k))),
-      };
-    case 'mask':
-      return cast.includes(event.key) ? { cast, masks: { ...masks, [event.key]: event.mask } } : stage;
-    case 'unmask': {
-      const { [event.key]: _, ...rest } = masks;
-      return { cast, masks: rest };
-    }
-    default:
-      return stage;
+    case 'intermission': return INTERMISSION_DUR;
+    case 'beat': return MIN_DUR * (event.length === 'pause' ? 2 : 1);
+    case 'transition': if (event.kind === 'smash') return 0;
+    // falls through: any other transition reads like any other line
+    default: return Math.min(MAX_DUR, Math.max(MIN_DUR, (event.text || '').length * MS_PER_CHAR));
   }
 }
 
-const EMPTY_STAGE = { cast: [], masks: {} };
-
-function sameStage(a, b) {
-  const worn = Object.keys(a.masks);
-  return a.cast.length === b.cast.length && a.cast.every((k, i) => k === b.cast[i])
-    && worn.length === Object.keys(b.masks).length && worn.every(k => a.masks[k] === b.masks[k]);
-}
+// Speaker aside: who spoke last changes what a camera might cover, never what
+// stands on stage, so it alone is no reason to redraw.
+const looksSame = (a, b) => sameStage({ ...a, speaker: null }, { ...b, speaker: null });
 
 export class Player {
   /**
@@ -48,7 +40,7 @@ export class Player {
     this.hooks = hooks;
     this.index = -1;
     this.curSceneIndex = -1;
-    this._stage = EMPTY_STAGE;
+    this._stage = openingStage();
     this.playing = false;
     this._timer = null;
     this._disposed = false;
@@ -74,6 +66,7 @@ export class Player {
       return this;
     }
     this.playing = true;
+    this.renderer.onResume?.();
     if (this.index < 0) return this.goTo(0);
     this._scheduleNext();
     return this;
@@ -81,6 +74,7 @@ export class Player {
 
   pause() {
     this.playing = false;
+    this.renderer.onPause?.();
     clearTimeout(this._timer);
     return this;
   }
@@ -112,7 +106,7 @@ export class Player {
     if (this._disposed) return this;
     if (script) this.script = script;
     this.curSceneIndex = -1;
-    this._stage = EMPTY_STAGE;
+    this._stage = openingStage();
     this.index = -1;
     this.playing = opts.autoplay ?? true;
     return this.goTo(0);
@@ -149,32 +143,38 @@ export class Player {
 
   /**
    * Anything but the next event in the same scene: set the stage as playing
-   * the scene from its start would have, replaying only its entrances, exits
-   * and masks so no line is spoken twice. A stage that already matches is left
-   * alone, so stepping back within a scene doesn't redraw every figure.
+   * the scene from its start would have, replaying only the events that change
+   * it (entrances, exits, masks, blocking, lights, camera), instantly, so no
+   * line is spoken twice and nothing glides on the way. A stage that already
+   * looks the same is left alone, so stepping back within a scene doesn't
+   * redraw every figure.
    */
   _setStage(index, sceneIndex) {
     const { timeline } = this.script;
+    const scene = this.script.scenes[sceneIndex];
     let start = index;
     while (start > 0 && timeline[start - 1].sceneIndex === sceneIndex) start--;
+    const opening = openingStage(scene);
     const moves = [];
-    let stage = EMPTY_STAGE;
+    let stage = opening;
     for (let i = start; i < index; i++) {
       const { event } = timeline[i];
       const after = stageAfter(stage, event);
-      if (after === stage) continue;
-      moves.push(event);
+      if (after !== stage && REPLAYED.has(event.type)) moves.push(event);
       stage = after;
     }
-    if (sceneIndex === this.curSceneIndex && sameStage(stage, this._stage)) return;
-    this.curSceneIndex = sceneIndex;
-    this._stage = EMPTY_STAGE;
-    this.renderer.onSceneChange?.(this.script.scenes[sceneIndex], sceneIndex);
-    moves.forEach(event => this._dispatch(event));
+    if (sceneIndex !== this.curSceneIndex || !looksSame(stage, this._stage)) {
+      this.curSceneIndex = sceneIndex;
+      this._stage = opening;
+      this.renderer.onSceneChange?.(scene, sceneIndex, { stage: opening });
+      moves.forEach(event => this._dispatch(event, { instant: true }));
+    }
+    this._stage = stage;
   }
 
-  _dispatch(event) {
+  _dispatch(event, { instant = false } = {}) {
     this._stage = stageAfter(this._stage, event);
+    const duration = instant ? 0 : dwell(event);
     switch (event.type) {
       case 'chorus':
         this.renderer.onChorus?.(event.text);
@@ -199,18 +199,23 @@ export class Player {
       case 'intermission':
         this.renderer.onIntermission?.();
         break;
+      case 'transition':
+        this.renderer.onTransition?.(event, { duration });
+        break;
+      case 'beat':
+        this.renderer.onBeat?.(event, { duration });
+        break;
+      case 'move': case 'turn': case 'light': case 'camera':
+        break; // nothing of their own to say: they change the stage, which onStage carries
       default:
         this.renderer.onUnknownEvent?.(event);
     }
+    this.renderer.onStage?.(this._stage, { event, instant, duration });
   }
 
   _scheduleNext() {
     clearTimeout(this._timer);
     if (this._disposed || !this.playing || this.isAtEnd) return;
-    const { event } = this.script.timeline[this.index];
-    const dur = event.type === 'intermission'
-      ? INTERMISSION_DUR
-      : Math.min(MAX_DUR, Math.max(MIN_DUR, ((event.text || '').length) * MS_PER_CHAR));
-    this._timer = setTimeout(() => this.next(), dur);
+    this._timer = setTimeout(() => this.next(), dwell(this.script.timeline[this.index].event));
   }
 }

@@ -57,9 +57,11 @@ test('a lone uppercase line that reads as a cue warns that it has no dialogue', 
   assert.deepEqual(scenes[0].events[0], { type: 'chorus', text: 'BRIAN' });
 });
 
-test('transitions and dual dialogue warn that they are dropped', () => {
-  const ws = warnings(`INT. BAR\n\nAction.\n\nCUT TO:\n\nEXT. STREET\n\nBRIAN^\nAt once.`);
+test('a transition bard.js knows stages without a word; one it does not, and dual dialogue, warn', () => {
+  assert.deepEqual(warnings(`INT. BAR\n\nAction.\n\nCUT TO:\n\nEXT. STREET\n\nMore.`), []);
+  const ws = warnings(`INT. BAR\n\nAction.\n\nWIPE TO:\n\nEXT. STREET\n\nBRIAN^\nAt once.`);
   assert.deepEqual(ws.map(w => w.line), [5, 9]);
+  assert.match(ws[0].message, /plays as a cut/);
 });
 
 test('line numbers survive notes, boneyard and a title page above them', () => {

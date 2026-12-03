@@ -68,10 +68,13 @@ test('a trailing ^ (dual dialogue) is stripped and does not break the cue', () =
   assert.equal(line.text, 'At the same time.');
 });
 
-test('transitions are parsed and dropped, not misread as action or a cue', () => {
+test('transitions are staged where written, not misread as action or a cue', () => {
   const { scenes } = parseFountainScript(`INT. BAR\n\nSomething happens.\n\nCUT TO:\n\nEXT. STREET\n\nSomething else.`);
   assert.equal(scenes.length, 2);
-  assert.deepEqual(scenes[0].events, [{ type: 'chorus', text: 'Something happens.' }]);
+  assert.deepEqual(scenes[0].events, [
+    { type: 'chorus', text: 'Something happens.' },
+    { type: 'transition', kind: 'cut', text: 'CUT TO:' },
+  ]);
   assert.deepEqual(scenes[1].events, [{ type: 'chorus', text: 'Something else.' }]);
 });
 
