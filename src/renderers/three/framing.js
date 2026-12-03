@@ -6,8 +6,9 @@ import { STAGE_AREAS } from '../../directions.js';
 
 export const STAGE = { width: 12, depth: 7 };
 
-// A figure as built in ThreeRenderer: proportions of a standing adult.
-export const FIGURE = { height: 1.75, eye: 1.62, chin: 1.45, waist: 1.0 };
+// A figure as built in ThreeRenderer: proportions of a standing adult, robed
+// to the base of the neck (shoulder and hem are the robe's radii).
+export const FIGURE = { height: 1.75, eye: 1.62, chin: 1.45, neck: 1.38, waist: 1.0, shoulder: 0.17, hem: 0.3 };
 
 const COLUMN_X = { left: 1, center: 0, right: -1 };
 const ROW_Z = { up: -1, center: 0, down: 1 };
@@ -73,7 +74,8 @@ export function facingYaw(key, stage, points) {
  */
 const SHOTS = {
   extreme: { frame: 0.28, at: FIGURE.eye, elevation: 0.02 },
-  close: { frame: 0.55, at: FIGURE.eye, elevation: 0.03 },
+  // Eyes on the upper third of the frame: centre a sixth of the frame below them.
+  close: { frame: 0.55, at: FIGURE.eye - 0.55 / 6, elevation: 0.03 },
   medium: { frame: 0.95, at: (FIGURE.waist + FIGURE.height) / 2 + 0.05, elevation: 0.06 },
   angle: { frame: 0.95, at: (FIGURE.waist + FIGURE.height) / 2 + 0.05, elevation: 0.1, azimuth: 0.6 },
   insert: { frame: 1.4, at: 0, elevation: 1.0 },

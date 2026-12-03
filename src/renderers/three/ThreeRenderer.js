@@ -198,7 +198,9 @@ export class ThreeRenderer {
     this.spotLight = new THREE.SpotLight(0xfff1d0, 0, 0, 0.26, 0.45, 1.2);
     this.scene.add(this.hemi, this.key, this.spotLight, this.spotLight.target);
 
-    this.body = own(new THREE.CapsuleGeometry(0.2, FIGURE.chin - 0.45, 6, 16));
+    // A robed figure: a body narrowing to the shoulders, a neck, a head.
+    this.body = own(new THREE.CylinderGeometry(FIGURE.shoulder, FIGURE.hem, FIGURE.neck, 24));
+    this.neck = own(new THREE.CylinderGeometry(0.05, 0.06, FIGURE.chin - FIGURE.neck + 0.02, 12));
     this.head = own(new THREE.SphereGeometry((FIGURE.height - FIGURE.chin) / 2, 24, 16));
     // The worn mask: the front half of a shell just outside the head.
     this.maskShape = own(new THREE.SphereGeometry((FIGURE.height - FIGURE.chin) / 2 * 1.12, 24, 16, 0, Math.PI));
@@ -208,7 +210,9 @@ export class ThreeRenderer {
     const person = this.cast[key] || {};
     const material = new THREE.MeshStandardMaterial({ color: person.color || '#b9b4aa', roughness: 0.7, transparent: true });
     const body = new THREE.Mesh(this.body, material);
-    body.position.y = FIGURE.chin / 2 - 0.02;
+    body.position.y = FIGURE.neck / 2;
+    const neck = new THREE.Mesh(this.neck, material);
+    neck.position.y = (FIGURE.neck + FIGURE.chin) / 2;
     const head = new THREE.Mesh(this.head, material);
     head.position.y = FIGURE.chin + (FIGURE.height - FIGURE.chin) / 2;
     const maskMaterial = new THREE.MeshStandardMaterial({ roughness: 0.5, transparent: true, side: THREE.DoubleSide });
@@ -217,7 +221,7 @@ export class ThreeRenderer {
     mask.rotation.y = -Math.PI / 2; // the half-shell's open side faces back, its face forward
     mask.visible = false;
     const group = new THREE.Group();
-    group.add(body, head, mask);
+    group.add(body, neck, head, mask);
     this.scene.add(group);
     return { group, material, mask, maskMaterial, worn: null, place: { x: 0, z: 0 }, yaw: 0, opacity: 0 };
   }
@@ -263,6 +267,8 @@ export class ThreeRenderer {
    * where a jump would.
    */
   begin() {
+    // Pause holds the reel where it is; a step taken while paused still plays.
+    this.tweens.paused = false;
     if (!this.settled) return;
     this.tweens.finish();
     this.settled = false;
@@ -279,8 +285,7 @@ export class ThreeRenderer {
     this.stage = null;
     // A match cut carries the outgoing framing over until the new scene asks for another.
     this.hold = pending?.kind === 'match' ? 'opening' : null;
-    // A scene that opens on FADE IN: comes up out of black; any other comes up at once.
-    this.setVeil(scene?.events?.[0]?.type === 'transition' && scene.events[0].kind === 'fade-in' ? 1 : 0, 0);
+    this.setVeil(0, 0); // up at once: a FADE IN brings its own black, so a jump past one never sees it
     this.caption.textContent = '';
     this.line.textContent = '';
     this.slug.textContent = scene?.slug || '';
@@ -292,7 +297,7 @@ export class ThreeRenderer {
     this.begin();
     const ms = this.reduced ? Math.min(duration, REDUCED_FADE_MS) : duration;
     if (kind === 'fade-out') this.setVeil(1, ms);
-    else if (kind === 'fade-in') this.setVeil(0, ms);
+    else if (kind === 'fade-in') { this.setVeil(1, 0); this.setVeil(0, ms); }
     else this.pending = { kind, duration };
   }
 

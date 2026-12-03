@@ -1,15 +1,30 @@
 {
   "name": "bardjs",
   "version": "0.1.0",
-  "description": "A script-to-performance engine, rooted in the amphitheater: a chorus, actors wearing masks, entrances and exits, and dialogue. No cameras, no modern staging — those are amenities for later, not the root.",
+  "description": "A script-to-performance engine, rooted in the amphitheater: a chorus, actors wearing masks, entrances and exits, and dialogue. It also stages the writer's own stage and camera directions, and ships a 3D renderer with a real camera.",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "test": "node --test 'test/**/*.test.js'"
+    "test": "node --test 'test/**/*.test.js'",
+    "test:e2e": "playwright test"
   },
   "exports": {
     ".": "./src/index.js",
-    "./renderers/dom": "./src/renderers/DomRenderer.js"
+    "./renderers/dom": "./src/renderers/DomRenderer.js",
+    "./renderers/three": "./src/renderers/three/ThreeRenderer.js"
+  },
+  "peerDependencies": {
+    "three": ">=0.187.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "three": "0.187.0"
   },
   "license": "CC0-1.0",
   "repository": {
