@@ -1,4 +1,5 @@
 import { compileScript } from './compile.js';
+import { directionSpotter } from './spotting.js';
 
 
 // Boneyard (/* */) and notes ([[ ]]) in one alternation, so whichever opens
@@ -119,10 +120,15 @@ function stripComments(source) {
 }
 
 /** @returns {{ meta: Record<string,string>|null, start: number }} start is the first body line's index */
+// Directions that need no cast, for telling an opening "FADE IN:" from a
+// title-page key that happens to have the same shape.
+const spotUncast = directionSpotter({});
+
 function extractTitlePage(lines) {
   const meta = {};
   let key = null;
   let i = 0;
+  if (spotUncast(lines[0]?.trim() ?? '')?.row?.event.type === 'transition') return { meta: null, start: 0 };
   while (i < lines.length && lines[i].trim() !== '') {
     const more = key && lines[i].match(TITLE_CONTINUATION_RE);
     const m = !more && lines[i].match(TITLE_KEY_RE);
@@ -151,6 +157,22 @@ function splitBlocks(lines, lineOf, start) {
     }
   }
   return blocks;
+}
+
+/**
+ * Every character cue in the script, key -> name as first written, before
+ * anything is staged: a direction can name someone before their first line
+ * ("MARA crosses downstage left." opening a scene).
+ */
+function cueNames(blocks) {
+  const names = {};
+  for (const { rows } of blocks) {
+    const first = rows[0].trim();
+    if (rows.length < 2 || FORCED_ACTION_RE.test(first) || isSceneHeading(first)) continue;
+    const cue = parseCueLine(first);
+    if (cue.valid && !(slugifyKey(cue.name) in names)) names[slugifyKey(cue.name)] = cue.name;
+  }
+  return names;
 }
 
 /**
@@ -185,25 +207,126 @@ export function parseFountainScript(source) {
 
   const scenes = [];
   const castNames = {};
+  const allNames = cueNames(blocks);
+  const spot = directionSpotter(allNames);
   let scene = null;
   let onStage = null;
+  let held = null; // a transition written before any scene, which opens the first
 
   function ensureScene() {
-    if (!scene) {
-      scene = { slug: '', cast: new Set(), events: [] };
-      onStage = scene.cast;
-      scenes.push(scene);
-    }
+    if (!scene) openScene('');
+  }
+
+  function openScene(slug) {
+    scene = { slug, cast: new Set(), events: held ? [held] : [] };
+    held = null;
+    onStage = new Set();
+    scenes.push(scene);
+  }
+
+  function enter(key) {
+    onStage.add(key);
+    scene.cast.add(key);
   }
 
   function speak(key, name, text, mask, voice) {
     ensureScene();
     if (!onStage.has(key)) {
-      onStage.add(key);
+      enter(key);
       scene.events.push({ type: 'enter', keys: [key] });
     }
     if (!(key in castNames)) castNames[key] = name;
     scene.events.push({ type: 'line', key, text, mask: mask || undefined, voice: !!voice || undefined });
+  }
+
+  /**
+   * The events a spotted direction stages, given who is on stage now; [] when
+   * it stages nothing (an exit by someone already gone), or null when the line
+   * has to stay action. Either way, a direction that can't stage as written
+   * says why.
+   */
+  function direct(hit, line) {
+    const base = hit.row.event;
+    const text = hit.said;
+    const name = key => allNames[key];
+    const warn = message => report('warning', line, `"${text}": ${message}`);
+    const subject = hit.subject ?? (hit.who && { key: hit.who });
+    switch (base.type) {
+      case 'camera': {
+        const event = { ...base, text };
+        if (subject?.key && !onStage.has(subject.key)) {
+          warn(`${name(subject.key)} isn't on stage, so the shot frames the whole stage.`);
+          Object.assign(event, { subject: null, area: null });
+        } else if (subject) {
+          Object.assign(event, { subject: subject.key ?? null, area: subject.area ?? null });
+        }
+        return [event];
+      }
+      case 'transition':
+      case 'beat':
+        return [{ ...base, text }];
+      case 'enter':
+        if (onStage.has(hit.who)) { warn(`${name(hit.who)} is already on stage.`); return []; }
+        enter(hit.who);
+        return [{ type: 'enter', keys: [hit.who], text }];
+      case 'exit':
+        if (!onStage.has(hit.who)) { warn(`${name(hit.who)} isn't on stage, so there's no one to leave.`); return []; }
+        onStage.delete(hit.who);
+        return [{ type: 'exit', keys: [hit.who], ...(hit.area && { via: hit.area }), text }];
+      case 'move': {
+        if (hit.target && (hit.target === hit.who || !onStage.has(hit.target))) {
+          warn(`${name(hit.target)} isn't on stage to cross to, so it stays action.`);
+          return null;
+        }
+        const events = [];
+        if (!onStage.has(hit.who)) {
+          warn(`${name(hit.who)} wasn't on stage, so they enter to cross.`);
+          enter(hit.who);
+          events.push({ type: 'enter', keys: [hit.who] });
+        }
+        events.push({ type: 'move', key: hit.who, ...(hit.area ? { area: hit.area } : { toward: hit.target }), text });
+        return events;
+      }
+      case 'turn': {
+        const missing = [hit.who, hit.target].find(k => k && !onStage.has(k));
+        if (missing) { warn(`${name(missing)} isn't on stage, so it stays action.`); return null; }
+        return [{ type: 'turn', key: hit.who, ...(base.away ? { away: true } : { toward: hit.target }), text }];
+      }
+      case 'light': {
+        if (base.kind !== 'spot') return [{ ...base, text }];
+        if (subject.thing) { warn(`there's no "${subject.thing}" on stage to light, so it stays action.`); return null; }
+        if (subject.key && !onStage.has(subject.key)) {
+          warn(`${name(subject.key)} isn't on stage, so the spot lights the whole stage.`);
+          return [{ ...base, subject: null, area: null, text }];
+        }
+        return [{ ...base, subject: subject.key ?? null, area: subject.area ?? null, text }];
+      }
+      default:
+        return null;
+    }
+  }
+
+  /** An action block, with any directions it opens a row with staged as such. */
+  function stageAction(rows, lines) {
+    let action = [];
+    const flush = () => {
+      if (action.length) scene.events.push({ type: 'chorus', text: cleanText(action.join(' ')) });
+      action = [];
+    };
+    rows.forEach((raw, i) => {
+      if (LYRIC_RE.test(raw.trim())) { action.push(sung(raw)); return; }
+      let rest = cleanText(raw);
+      while (rest) {
+        const hit = spot(rest);
+        if (hit?.attempted) report('warning', lines[i], `"${hit.said}" reads like a direction, but ${hit.why}; it's staged as action.`);
+        const events = hit && !hit.attempted ? direct(hit, lines[i]) : null;
+        if (!events) { action.push(rest); break; }
+        flush();
+        scene.events.push(...events);
+        rest = hit.rest;
+      }
+    });
+    flush();
   }
 
   for (const { rows, lines } of blocks) {
@@ -216,17 +339,27 @@ export function parseFountainScript(source) {
     }
 
     if (isSceneHeading(first)) {
-      scene = { slug: headingText(first), cast: new Set(), events: [] };
-      onStage = scene.cast;
-      scenes.push(scene);
+      openScene(headingText(first));
       continue;
     }
 
     if (PAGE_BREAK_RE.test(first)) continue; // no pages here, nothing to do
 
-    if (rows.length === 1 && (TRANSITION_RE.test(first) || FORCED_TRANSITION_RE.test(first)) &&
-        !CENTERED_RE.test(first)) {
-      report('warning', lines[0], `Transition "${first}" is dropped: there's no camera to cut on.`);
+    // Fountain's transitions ("… TO:", or forced with >), and the ones in the
+    // table it leaves to action ("FADE OUT.").
+    const said = first.replace(/^>\s*/, '');
+    const hit = rows.length === 1 && spot(cleanText(said));
+    if (rows.length === 1 && !CENTERED_RE.test(first) && (TRANSITION_RE.test(first) ||
+        FORCED_TRANSITION_RE.test(first) || (hit?.row?.event.type === 'transition' && !hit.rest))) {
+      let event;
+      if (hit && !hit.attempted && hit.row.event.type === 'transition') {
+        event = { ...hit.row.event, text: hit.said };
+      } else {
+        report('warning', lines[0], `Transition "${said}" isn't one bard.js knows, so it plays as a cut.`);
+        event = { type: 'transition', kind: 'cut', text: said };
+      }
+      if (scene) scene.events.push(event);
+      else held = event;
       continue;
     }
 
@@ -262,7 +395,14 @@ export function parseFountainScript(source) {
       rows.slice(1).forEach((rawLine, i) => {
         const row = rawLine.trim();
         const paren = row.match(PARENTHETICAL_RE);
-        if (paren) {
+        const beat = paren && spot(row);
+        if (beat?.row?.event.type === 'beat') {
+          flush();
+          if (pending) dangling(pending);
+          pending = null;
+          ensureScene();
+          scene.events.push({ ...beat.row.event, text: beat.said });
+        } else if (paren) {
           flush();
           if (pending) dangling(pending);
           pending = { text: row, line: lines[i + 1] };
@@ -277,14 +417,20 @@ export function parseFountainScript(source) {
       continue;
     }
 
-    if (rows.length === 1 && cue.valid) {
+    // A capitalised direction ("CLOSE ON MARA.") is not a cue missing its dialogue.
+    if (rows.length === 1 && cue.valid && !spot(cleanText(first))) {
       report('warning', lines[0],
         `"${first}" reads as a character cue with no dialogue under it, so it's staged as action. ` +
         'If it is a cue, put the dialogue on the next line with no blank line between.');
     }
 
     ensureScene();
-    scene.events.push({ type: 'chorus', text: cleanText(rows.map(sung).join(' ')) });
+    stageAction(rows, lines);
+  }
+
+  if (held) {
+    ensureScene();
+    scene.events.push(held);
   }
 
   if (!scenes.some(s => s.events.length)) {
