@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileFountainScript } from '../src/fountain.js';
 import { Player, dwell } from '../src/Player.js';
@@ -204,4 +204,24 @@ test('stage model: LIGHTS UP clears a spot, LIGHTS DOWN keeps it, BLACKOUT takes
   assert.deepEqual(lights(spot, 'up'), { level: 'up', spot: null });
   assert.deepEqual(lights(spot, 'blackout'), { level: 'black', spot: null });
   assert.deepEqual(lights({ type: 'light', kind: 'spot', subject: null, area: null }), { level: 'up', spot: { stage: true } });
+});
+
+test('a renderer can set its own pace: the Player asks its dwell first, for the hold and for the duration it passes on', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { calls, renderer } = recorder();
+  // Lines hold 5 s here; everything else is left to the Player's own pace.
+  renderer.dwell = event => (event.type === 'line' ? 5000 : undefined);
+  const s = script();
+  const p = new Player(s, renderer);
+  const firstLine = s.timeline.findIndex(({ event }) => event.type === 'line');
+  p.goTo(firstLine);
+  assert.equal(calls.at(-1)[2].duration, 5000);
+  p.play();
+  t.mock.timers.tick(4999);
+  assert.equal(p.index, firstLine);
+  t.mock.timers.tick(1);
+  assert.equal(p.index, firstLine + 1);
+  // Where the renderer has no view, the Player's own dwell stands.
+  assert.equal(calls.at(-1)[2].duration, dwell(s.timeline[firstLine + 1].event));
+  p.dispose();
 });

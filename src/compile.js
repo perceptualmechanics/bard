@@ -1,10 +1,11 @@
 
 /**
- * @typedef {{ type: 'chorus', text: string }} ChorusEvent
+ * @typedef {{ type: 'chorus', text: string, emphasis?: [number, number][] }} ChorusEvent
+ *   emphasis: the [start, end) ranges of `text` the writer marked, on lines too
  * @typedef {{ type: 'enter', keys: string[] }} EnterEvent
  * @typedef {{ type: 'exit',  keys: string[], via?: string }} ExitEvent  via: the area they leave by
  * @typedef {{ type: 'line', key: string, text: string, mask?: string,
- *             voice?: boolean, silent?: boolean }} LineEvent
+ *             voice?: boolean, silent?: boolean, emphasis?: [number, number][] }} LineEvent
  * @typedef {{ type: 'mask', key: string, mask: string, text?: string }} MaskEvent
  * @typedef {{ type: 'unmask', key: string, text?: string }} UnmaskEvent
  * Directions (see directions.js). Each keeps `text`, the writer's own words.
