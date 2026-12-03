@@ -1,6 +1,5 @@
 // A static server for the demos, so the browser tests need nothing beyond
-// node. Serves the repository root; `three` comes from node_modules when the
-// tests stand it in for the CDN.
+// node. Serves the repository root.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
