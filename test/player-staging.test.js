@@ -105,7 +105,7 @@ test('the replay is instant, speaks no line and plays no transition again', () =
   assert.deepEqual(stage.lights, { level: 'down', spot: { key: 'tomas' } });
   assert.deepEqual(stage.camera, {
     shot: 'pan', subject: 'mara', area: null,
-    from: { shot: 'close', subject: 'mara', area: null },
+    from: { shot: 'extreme', subject: 'mara', area: null }, // CLOSE ON MARA, then PUSH IN
   });
   assert.equal(stage.speaker, 'tomas');
 });
@@ -164,7 +164,14 @@ test('pause and play tell the renderer, so a move in progress can freeze and go 
 test('stage model: camera moves resolve to where they end', () => {
   const at = (...events) => events.reduce(stageAfter, { ...openingStage(), cast: ['mara', 'tomas'] }).camera;
   const close = { type: 'camera', shot: 'close', subject: 'mara', area: null };
-  assert.deepEqual(at(close, { type: 'camera', move: 'push' }), { shot: 'close', subject: 'mara', area: null });
+  // A push in goes one shot size tighter on what it frames…
+  assert.deepEqual(at(close, { type: 'camera', move: 'push' }), { shot: 'extreme', subject: 'mara', area: null });
+  assert.deepEqual(at({ type: 'camera', shot: 'angle', subject: 'mara', area: null }, { type: 'camera', move: 'push' }),
+    { shot: 'close', subject: 'mara', area: null });
+  // …closes in on the centre of a wide on the whole stage…
+  assert.deepEqual(at({ type: 'camera', move: 'push' }), { shot: 'wide', subject: null, area: 'C' });
+  // …and on someone new, comes in close on them.
+  assert.deepEqual(at(close, { type: 'camera', move: 'push', subject: 'tomas', area: null }), { shot: 'close', subject: 'tomas', area: null });
   assert.deepEqual(at({ type: 'camera', move: 'push', subject: 'tomas', area: null }), { shot: 'close', subject: 'tomas', area: null });
   assert.deepEqual(at(close, { type: 'camera', move: 'pull' }), { shot: 'wide', subject: null, area: null });
   // Two pans turn from the same place: the camera never moved.

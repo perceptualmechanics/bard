@@ -210,3 +210,16 @@ test('directions for someone not on stage stage sensibly, and each says what it 
   assert.match(diagnostics[0].message, /MARA isn't on stage, so the shot frames the whole stage/);
   assert.match(diagnostics[5].message, /TOMAS isn't on stage, so there's no one to leave/);
 });
+
+test('the staging demo uses every kind of direction in the table, and stages without a diagnostic', async () => {
+  const { SOURCE } = await import('../demo/staging/scene.js');
+  const { scenes, diagnostics } = parseFountainScript(SOURCE);
+  assert.deepEqual(diagnostics, []);
+  const kind = e => [e.type, e.shot ?? e.move ?? e.kind ?? e.length ?? (e.away ? 'away' : e.area ? 'area' : e.toward ? 'toward' : '')].join(' ');
+  const used = new Set(scenes.flatMap(s => s.events).filter(e => e.text).map(kind));
+  const blocking = { move: ['move area', 'move toward'], turn: ['turn toward', 'turn away'] };
+  for (const { event } of DIRECTIONS) {
+    const wanted = blocking[event.type] ?? [kind(event)];
+    assert.ok(wanted.some(w => used.has(w)), `${kind(event)} not used`);
+  }
+});
