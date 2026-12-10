@@ -37,15 +37,17 @@
     #progress { min-width: 5.5rem; text-align: center; font: 400 .7rem 'IBM Plex Mono', ui-monospace, monospace; color: #b8b1a4; }
     #note { width: 100%; text-align: center; font-size: .7rem; color: #f0a8a0; }
     #note:empty { display: none; }
-    /* A phone: the line under the title stays one line, sized to fit. Plex
-       Mono gives every character the same advance, 0.6em, so with 0.08em of
-       tracking the line is its length (--chars, set from its text in main.js)
-       times 0.68em: the size is the width it has divided by that. The
-       controls close up into two rows, each still a comfortable target. */
+    /* A phone: the line under the title keeps to one line while it can be
+       read. Plex Mono gives every character the same advance, 0.6em, so with
+       0.08em of tracking the line is its length (--chars, set from its text
+       in main.js) times 0.68em, and the size that fits is the width it has
+       divided by that. Never under 10px: where that would be smaller, it
+       wraps, balanced, at 10px instead. The controls close up, each still a
+       comfortable target. */
     @media (max-width: 40rem) {
       header { padding: .75rem 1rem .4rem; }
-      h1 .sub { white-space: nowrap; letter-spacing: .08em;
-        font-size: min(.7rem, (100vw - 2rem) / (var(--chars) * .68)); }
+      h1 .sub { letter-spacing: .08em; text-wrap: balance;
+        font-size: clamp(10px, (100vw - 2rem) / (var(--chars) * .68), .7rem); }
       footer { gap: .35rem; padding: .5rem .75rem .75rem; }
       button { padding: .4rem .6rem; min-height: 2.25rem; letter-spacing: .03em; }
       fieldset { gap: .5rem; padding: .2rem .55rem; letter-spacing: .03em; }
