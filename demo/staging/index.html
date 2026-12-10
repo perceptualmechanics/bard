@@ -4,19 +4,21 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>bard.js: staging demo</title>
-  <!-- The motion renderer's faces, all SIL Open Font License. The stick
-       figures need none; without these the motion renderer falls back to
+  <!-- The motion renderer's faces, all SIL Open Font License, and the
+       page's own: the title in Instrument Serif, the controls in Inter
+       Tight, the line under the title and the count in IBM Plex Mono. The
+       stick figures need none; without these, everything falls back to
        system faces. -->
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,500;125,600&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500&display=swap"/>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #000; color: #ece6da; font-family: 'Courier New', Courier, monospace; }
+    html, body { height: 100%; background: #000; color: #ece6da; font-family: 'Inter Tight', system-ui, sans-serif; }
     body { display: flex; flex-direction: column; }
     header { padding: .9rem 1.25rem .6rem; text-align: center; }
-    h1 { font: normal clamp(1.3rem, 3vw, 1.9rem) 'Times New Roman', serif; letter-spacing: .05em; }
-    h1 .sub { display: block; font: .7rem 'Courier New', monospace; letter-spacing: .25em;
+    h1 { font: 400 clamp(1.3rem, 3vw, 1.9rem) 'Instrument Serif', serif; letter-spacing: .02em; }
+    h1 .sub { display: block; font: 400 .7rem 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .25em;
       text-transform: uppercase; color: #b8b1a4; margin-top: .35rem; }
     main { position: relative; flex: 1; min-height: 0; }
     /* The DOM renderer stacks its row and caption at the foot of the stage. */
@@ -24,17 +26,31 @@
     #stage.dom { display: flex; flex-direction: column; justify-content: flex-end; gap: 1.25rem; padding: 6rem 1.5rem 2rem; }
     footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem;
       padding: .7rem 1rem 1rem; }
-    button, fieldset { background: transparent; color: #ece6da; font: .75rem 'Courier New', monospace;
-      letter-spacing: .05em; text-transform: uppercase; border: 1px solid #8a8378; }
+    button, fieldset { background: transparent; color: #ece6da; font: 500 .75rem 'Inter Tight', system-ui, sans-serif;
+      letter-spacing: .06em; text-transform: uppercase; border: 1px solid #8a8378; }
     button { padding: .45rem .85rem; cursor: pointer; }
     button:hover, button:focus-visible { background: #1d1b18; border-color: #ece6da; }
     :focus-visible { outline: 2px solid #e8c88a; outline-offset: 2px; }
     fieldset { display: flex; gap: .7rem; padding: .3rem .7rem; }
     legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     label { display: flex; align-items: center; gap: .3rem; cursor: pointer; }
-    #progress { min-width: 5.5rem; text-align: center; font-size: .7rem; color: #b8b1a4; }
+    #progress { min-width: 5.5rem; text-align: center; font: 400 .7rem 'IBM Plex Mono', ui-monospace, monospace; color: #b8b1a4; }
     #note { width: 100%; text-align: center; font-size: .7rem; color: #f0a8a0; }
     #note:empty { display: none; }
+    /* A phone: the line under the title stays one line, sized to fit. Plex
+       Mono gives every character the same advance, 0.6em, so with 0.08em of
+       tracking the line is its length (--chars, set from its text in main.js)
+       times 0.68em: the size is the width it has divided by that. The
+       controls close up into two rows, each still a comfortable target. */
+    @media (max-width: 40rem) {
+      header { padding: .75rem 1rem .4rem; }
+      h1 .sub { white-space: nowrap; letter-spacing: .08em;
+        font-size: min(.7rem, (100vw - 2rem) / (var(--chars) * .68)); }
+      footer { gap: .35rem; padding: .5rem .75rem .75rem; }
+      button { padding: .4rem .6rem; min-height: 2.25rem; letter-spacing: .03em; }
+      fieldset { gap: .5rem; padding: .2rem .55rem; letter-spacing: .03em; }
+      #progress { min-width: 0; padding: 0 .3rem; }
+    }
   </style>
 </head>
 <body>

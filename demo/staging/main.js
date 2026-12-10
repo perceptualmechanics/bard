@@ -12,6 +12,10 @@ const SCRIPTS = {
   staged: { title: 'The Understudy, staged', source: SOURCE, cast: CAST },
 };
 const titleEl = document.getElementById('title');
+// The line under the title is sized to fit one line on a phone from its
+// length (index.html's phone rule).
+const subEl = document.querySelector('h1 .sub');
+subEl.style.setProperty('--chars', subEl.textContent.length);
 let script = null;
 let cast = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
