@@ -86,3 +86,12 @@ test('a step back from a fade out or a dissolve brings the stage back, and a jum
   player.goTo(at('Four.'));
   assert.equal(faded(), false);
 });
+
+test('dispose() takes everything the renderer mounted out of its container', async t => {
+  t.after(teardownFakeDom);
+  const { renderer, player } = await staged('INT. A\n\nMARA\nHi.');
+  player.goTo(1);
+  assert.ok(renderer.container.children.length > 0);
+  player.dispose();
+  assert.equal(renderer.container.children.length, 0);
+});

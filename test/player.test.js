@@ -84,3 +84,33 @@ test('a beat holds for its text at 55 ms a character, between 1.9 s and 40 s; an
     mock.timers.reset();
   }
 });
+
+test('a reel restarted from its own end hook plays on', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let ends = 0;
+  const player = new Player(twoLines(), recorder().renderer, {
+    onEnd: () => {
+      assert.equal(player.playing, false, 'it has stopped by the time the hook hears');
+      if (++ends === 1) player.restart();
+    },
+  });
+  player.play();
+  for (let i = 0; i < 2 * player.length; i++) t.mock.timers.tick(1900);
+  assert.equal(ends, 2);
+  assert.equal(player.index, player.length - 1);
+});
+
+for (const stop of ['pause', 'dispose']) {
+  test(`${stop}() stops the timer that would have stepped to the next beat`, t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const player = new Player(twoLines(), recorder().renderer);
+    const stepped = t.mock.method(player, 'next');
+    player.play();
+    t.mock.timers.tick(1900);
+    assert.equal(stepped.mock.callCount(), 1);
+    player[stop]();
+    t.mock.timers.tick(1900);
+    assert.equal(stepped.mock.callCount(), 1);
+    assert.equal(player.index, 1);
+  });
+}

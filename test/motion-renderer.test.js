@@ -84,3 +84,18 @@ test('reduced motion keeps only fades and cuts: nothing moves, blurs or grows', 
   assert.equal(reduced.filter(moves).length, 0);
   assert.ok(reduced.every(({ keyframes }) => keyframes.some(f => 'opacity' in f)));
 });
+
+test('dispose() cancels what is moving, stops watching the box, silences the sound and empties the container', t => {
+  const cancel = t.mock.fn();
+  const disconnect = t.mock.fn();
+  global.ResizeObserver = class { observe() {} disconnect() { disconnect(); } };
+  t.after(() => { delete global.ResizeObserver; });
+  const { renderer, player } = mounted(...SCRIPTS.sketch);
+  player.goTo(0);
+  renderer.root.getAnimations = () => [{ cancel }];
+  const silence = t.mock.method(renderer.sound, 'dispose');
+  assert.ok(renderer.container.children.length > 0);
+  player.dispose();
+  for (const call of [cancel, disconnect, silence]) assert.equal(call.mock.callCount(), 1);
+  assert.equal(renderer.container.children.length, 0);
+});

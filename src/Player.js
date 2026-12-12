@@ -125,9 +125,9 @@ export class Player {
 
     this.hooks.onAdvance?.({ index: this.index, length: this.length });
     if (this.isAtEnd) {
+      this.playing = false; // before the hooks, which may start the reel again
       this.renderer.onEnd?.();
       this.hooks.onEnd?.();
-      this.playing = false;
     } else {
       this._scheduleNext();
     }
