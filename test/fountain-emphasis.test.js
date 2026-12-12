@@ -30,3 +30,16 @@ test('nothing marked, nothing added; markers that wrap nothing, or nest, count o
   assert.equal('emphasis' in plain, false);
   assert.deepEqual(marked(events('A ***bold italic*** word.')[0]), ['bold italic']);
 });
+
+test('emphasis stays on the word that was marked, when the same word comes before it unmarked', () => {
+  const at = e => e.emphasis;
+  const [chorus, , line, , shot, rest] = events(
+    'the cat and *the* dog\n\nIDA\nthe cat and *the* dog\n\nIDA exits.\n\nCLOSE ON THE DOOR. A door is *a* door.');
+  assert.deepEqual(at(chorus), [[12, 15]]);
+  assert.deepEqual(at(line), [[12, 15]]);
+  assert.equal(shot.type, 'camera');
+  assert.deepEqual(at(rest), [[10, 11]]);
+  // A direction's own words take their emphasis with them, and leave none to the action after.
+  assert.equal(at(events('CLOSE ON THE *DOOR*. The DOOR opens.')[1]), undefined);
+  assert.deepEqual(marked(events('_a *b* c_ d')[0]), ['a b c']);
+});

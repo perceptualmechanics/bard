@@ -20,45 +20,47 @@ const EMPHASIS_RES = [
   /(?<![A-Za-z0-9])_(?=\S)([^_]*?\S)_(?![A-Za-z0-9])/g,
 ];
 
-function cleanText(raw) {
-  let text = raw;
-  for (const re of EMPHASIS_RES) text = text.replace(re, '$1');
-  return text.trim();
-}
-
-/** The phrases a row marks for emphasis, in order; a phrase inside a wider marker counts once. */
-function emphasized(raw) {
-  const found = [];
-  for (const re of EMPHASIS_RES) {
-    for (const m of raw.matchAll(re)) {
-      const end = m.index + m[0].length;
-      if (!found.some(f => m.index < f.end && f.start < end)) found.push({ start: m.index, end, words: cleanText(m[1]) });
-    }
-  }
-  return found.sort((a, b) => a.start - b.start).map(f => f.words);
-}
-
 /**
- * Where marked phrases fall in an event's clean text, as [start, end) pairs,
- * found in the order they were written; undefined when nothing is marked, so
- * the event stays as it was.
+ * A row's words with the markers off, trimmed, and for each character whether
+ * a marker wrapped it: kept in step as the markers go, because the same word
+ * can stand in the row marked and unmarked.
+ * @param {boolean[]} [marks]  marks `raw` already carries
+ * @returns {{ text: string, marks: boolean[] }}
  */
-function emphasis(text, phrases) {
-  const spans = [];
-  let from = 0;
-  for (const words of phrases) {
-    const at = text.indexOf(words, from);
-    if (at < 0) continue;
-    spans.push([at, at + words.length]);
-    from = at + words.length;
+function unmark(raw, marks = Array(raw.length).fill(false)) {
+  let text = raw;
+  for (const re of EMPHASIS_RES) {
+    const kept = [];
+    let from = 0;
+    text = text.replace(re, (marked, words, at) => {
+      kept.push(...marks.slice(from, at), ...Array(words.length).fill(true));
+      from = at + marked.length;
+      return words;
+    });
+    marks = [...kept, ...marks.slice(from)];
   }
-  return spans.length ? spans : undefined;
+  const lead = text.length - text.trimStart().length;
+  text = text.trim();
+  return { text, marks: marks.slice(lead, lead + text.length) };
 }
 
-/** A line or a passage of narration, with its emphasis when it has any. */
-const spoken = (event, phrases) => {
-  const spans = emphasis(event.text, phrases);
-  return spans ? { ...event, emphasis: spans } : event;
+const cleanText = raw => unmark(raw).text;
+
+/** The marked runs, as [start, end) pairs. */
+function ranges(marks) {
+  const runs = [];
+  marks.forEach((marked, i) => {
+    if (!marked) return;
+    if (marks[i - 1]) runs.at(-1)[1] = i + 1;
+    else runs.push([i, i + 1]);
+  });
+  return runs;
+}
+
+/** A line or a passage of narration; `emphasis` only when it has any, so the event is otherwise as it was. */
+const spoken = (event, marks) => {
+  const emphasis = ranges(marks);
+  return emphasis.length ? { ...event, emphasis } : event;
 };
 
 const SCENE_HEADING_RE = /^(int|ext|est|i\.?\/e)[.\s/]/i;
@@ -282,14 +284,20 @@ export function parseFountainScript(source) {
     scene.cast.add(key);
   }
 
-  function speak(key, name, text, mask, voice, phrases) {
+  function speak(key, name, { text, marks }, mask, voice) {
     ensureScene();
     if (!onStage.has(key)) {
       enter(key);
       scene.events.push({ type: 'enter', keys: [key] });
     }
     if (!(key in castNames)) castNames[key] = name;
-    scene.events.push(spoken({ type: 'line', key, text, mask: mask || undefined, voice: !!voice || undefined }, phrases));
+    scene.events.push(spoken({ type: 'line', key, text, mask: mask || undefined, voice: !!voice || undefined }, marks));
+  }
+
+  function narrate(raw, marked) {
+    ensureScene();
+    const { text, marks } = unmark(raw, marked);
+    scene.events.push(spoken({ type: 'chorus', text }, marks));
   }
 
   /**
@@ -366,24 +374,26 @@ export function parseFountainScript(source) {
   /** An action block, with any directions it opens a row with staged as such. */
   function stageAction(rows, lines) {
     let action = [];
-    let marks = [];
     const flush = () => {
-      if (action.length) scene.events.push(spoken({ type: 'chorus', text: cleanText(action.join(' ')) }, marks));
+      if (action.length) narrate(action.map(row => row.text).join(' '), action.flatMap(({ marks }, i) => (i ? [false, ...marks] : marks)));
       action = [];
-      marks = [];
     };
     rows.forEach((raw, i) => {
-      const phrases = emphasized(raw);
-      if (LYRIC_RE.test(raw.trim())) { action.push(sung(raw)); marks.push(...phrases); return; }
-      let rest = cleanText(raw);
-      while (rest) {
-        const hit = spot(rest);
+      if (LYRIC_RE.test(raw.trim())) {
+        const text = sung(raw);
+        action.push({ text, marks: Array(text.length).fill(false) }); // its markers come off with the rest, in narrate
+        return;
+      }
+      let { text, marks } = unmark(raw);
+      while (text) {
+        const hit = spot(text);
         if (hit?.attempted) report('warning', lines[i], `"${hit.said}" reads like a direction, but ${hit.why}; it's staged as action.`);
         const events = hit && !hit.attempted ? direct(hit, lines[i]) : null;
-        if (!events) { action.push(rest); marks.push(...phrases.filter(words => rest.includes(words))); break; }
+        if (!events) { action.push({ text, marks }); break; }
         flush();
         scene.events.push(...events);
-        rest = hit.rest;
+        marks = marks.slice(text.length - hit.rest.length); // what's left is the row's tail
+        text = hit.rest;
       }
     });
     flush();
@@ -394,9 +404,7 @@ export function parseFountainScript(source) {
     if (underHeading) report('warning', lines[0], 'A scene heading needs a blank line after it; this is staged as if it had one.');
 
     if (FORCED_ACTION_RE.test(first)) {
-      ensureScene();
-      const forced = rows.map(l => sung(l).replace(FORCED_ACTION_RE, '')).join(' ');
-      scene.events.push(spoken({ type: 'chorus', text: cleanText(forced) }, emphasized(forced)));
+      narrate(rows.map(l => sung(l).replace(FORCED_ACTION_RE, '')).join(' '));
       continue;
     }
 
@@ -425,8 +433,7 @@ export function parseFountainScript(source) {
 
     const centered = first.match(CENTERED_RE);
     if (rows.length === 1 && centered) {
-      ensureScene();
-      scene.events.push(spoken({ type: 'chorus', text: cleanText(centered[1]) }, emphasized(centered[1])));
+      narrate(centered[1]);
       continue;
     }
 
@@ -448,7 +455,7 @@ export function parseFountainScript(source) {
       const dangling = p => report('error', p.line, `Parenthetical ${p.text} has no dialogue after it.`);
       const flush = () => {
         if (buf.length) {
-          speak(key, cue.name, cleanText(buf.join(' ')), mask, voice, emphasized(buf.join(' ')));
+          speak(key, cue.name, unmark(buf.join(' ')), mask, voice);
           buf = [];
         }
       };
