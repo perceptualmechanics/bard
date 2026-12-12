@@ -199,6 +199,7 @@ test('a line that tries a direction and misses stays action, with a warning on i
     'LIGHTS FLICKER.': /isn't one of the directions/,
     'CLOSE ON': /isn't one of the directions/,
     'Mara crosses to TOMMAS.': /"TOMMAS" isn't anyone in the cast/,
+    'Mara crosses to Élodie.': /"Élodie" isn't anyone in the cast/,
     'POV THE DOG.': /"THE DOG" isn't anyone in the cast/,
     'SPOT ON THE DOOR.': /no "THE DOOR" on stage/,
   };

@@ -94,7 +94,8 @@ function headingText(line) {
  * A character cue is a line that's either forced with a leading `@`, or is
  * entirely uppercase (letters that appear must be uppercase — digits,
  * spaces, and a small set of punctuation don't count against it) with at
- * least one real letter in it, so a bare number or "---" can't qualify.
+ * least one real letter in it, so a bare number or "---" can't qualify. Any
+ * alphabet with capitals will do; a name in one without needs the `@`.
  * Extension (a trailing "(V.O.)", "(CONT'D)", etc.) and a trailing `^`
  * (dual dialogue) are parsed off before that check.
  */
@@ -110,8 +111,8 @@ function parseCueLine(rawLine) {
   const extMatch = line.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
   if (extMatch) { line = extMatch[1].trim(); extension = extMatch[2].trim(); }
 
-  const isAllCapsName = /[A-Z]/.test(line) && !/[a-z]/.test(line) &&
-    /^[A-Z0-9 .'&#-]+$/.test(line);
+  const isAllCapsName = /\p{Lu}/u.test(line) && !/\p{Ll}/u.test(line) &&
+    /^[\p{L}\p{M}\p{N} .'’&#-]+$/u.test(line);
 
   return { name: line, extension, forced, dual, valid: forced ? line.length > 0 : isAllCapsName };
 }
@@ -122,7 +123,7 @@ function sung(row) {
 }
 
 function slugifyKey(name) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'unnamed';
+  return name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'unnamed';
 }
 
 function isVoiceExtension(extension) {
@@ -241,7 +242,8 @@ function cueNames(blocks) {
  *             castNames: Record<string,string>, diagnostics: Diagnostic[] }}
  */
 export function parseFountainScript(source) {
-  const { text, lineOf } = stripComments(source.replace(/\r\n?/g, '\n'));
+  // Composed, so an Ë typed as one character and as E plus a mark name one person.
+  const { text, lineOf } = stripComments(source.normalize('NFC').replace(/\r\n?/g, '\n'));
   const allLines = text.split('\n');
 
   /** @type {Diagnostic[]} */

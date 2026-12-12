@@ -432,7 +432,8 @@ player.play();
 ```
 
 A character's key is their cue text lowercased and slugified (`BRIAN` ->
-`brian`); `script.castNames` maps every key back to the name as it was
+`brian`, `MRS. BENNET` -> `mrs_bennet`), in the letters it was written in
+(`ZOË` -> `zoë`); `script.castNames` maps every key back to the name as it was
 actually written, so a cast config can be built without reverse-engineering
 that. `script.meta` carries any parsed title-page fields (`title`,
 `author`, etc.).

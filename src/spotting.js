@@ -6,7 +6,7 @@ const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Names and areas match in any case even inside a caps row, whose literal
 // words don't: each letter becomes its own [xX] class, so no regex needs the
-// i flag, and a NAMELIKE slot's [A-Z] still means a capital.
+// i flag, and a NAMELIKE slot's \p{Lu} still means a capital.
 const anyCase = s => [...s].map(ch => {
   const lo = ch.toLowerCase(), up = ch.toUpperCase();
   return lo === up ? escape(ch) : `[${lo}${up}]`;
@@ -20,7 +20,7 @@ const alternation = words => [...words].sort((a, b) => b.length - a.length).map(
 const THING = '[^.!?]*[^.!?\\s]';
 // The same, but capitalised the way a name is: "crosses to TOMMAS" is a
 // direction with a typo in it; "turns to leave" is just action.
-const NAMELIKE = '[A-Z][^.!?]*[^.!?\\s]';
+const NAMELIKE = '\\p{Lu}[^.!?]*[^.!?\\s]';
 const ENDS_IN_PUNCTUATION = /[.:]$/;
 
 /**
@@ -47,7 +47,7 @@ function compileSay(say, slots, caps) {
   const tail = ENDS_IN_PUNCTUATION.test(say)
     ? '(?:\\s+(?<rest>\\S.*))?$'
     : '(?:[.!?]+(?:\\s+(?<rest>\\S.*))?)?$';
-  return new RegExp(`^(?<said>${src})${tail}`);
+  return new RegExp(`^(?<said>${src})${tail}`, 'u');
 }
 
 // The words a caps row opens with, for noticing a line that tries one and
@@ -85,7 +85,7 @@ export function directionSpotter(castNames) {
   const keyOf = new Map(Object.entries(castNames).map(([key, name]) => [name.toLowerCase(), key]));
   const names = keyOf.size ? alternation(keyOf.keys()) : null;
   const areas = alternation(AREA_OF.keys());
-  const strict = { who: names, target: names, area: areas, mask: "[A-Za-z][A-Za-z'-]*",
+  const strict = { who: names, target: names, area: areas, mask: "\\p{L}[\\p{L}\\p{M}'-]*",
     subject: [names, areas, THING].filter(Boolean).join('|') };
   // A warn row again with a name-shaped slot where the name should be: a line
   // that fits only this way is a direction naming someone the stage doesn't

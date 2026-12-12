@@ -61,6 +61,22 @@ test('forced character cue (@) works for a non-uppercase name', () => {
   assert.equal(line.key, 'mcavoy');
 });
 
+test('a name in any alphabet is a cue in capitals, keeps its letters in its key, and can be directed', () => {
+  const { scenes, castNames, diagnostics } = parseFountainScript(
+    'INT. BAR\n\nZOË\nHi.\n\n@Анна\nДа.\n\nБОРИС\nНет.\n\nO’BRIEN\nEvening.\n\nZoë turns to анна.\n\nZoë puts on the fée mask.');
+  assert.deepEqual(castNames, { 'zoë': 'ZOË', 'анна': 'Анна', 'борис': 'БОРИС', o_brien: 'O’BRIEN' });
+  assert.deepEqual(scenes[0].events.slice(-2), [
+    { type: 'turn', key: 'zoë', toward: 'анна', text: 'Zoë turns to анна' },
+    { type: 'mask', key: 'zoë', mask: 'fée', text: 'Zoë puts on the fée mask' },
+  ]);
+  assert.deepEqual(diagnostics, []);
+});
+
+test('a letter and its accent typed apart name the same person as the two in one', () => {
+  const { scenes } = parseFountainScript('INT. BAR\n\nZOE\u0308\nOne.\n\nZO\u00cb\nTwo.');
+  assert.deepEqual(scenes[0].cast, ['zo\u00eb']);
+});
+
 test('a trailing ^ (dual dialogue) is stripped and does not break the cue', () => {
   const { scenes } = parseFountainScript(`INT. BAR\n\nBRIAN^\nAt the same time.`);
   const line = scenes[0].events.find(e => e.type === 'line');
