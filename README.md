@@ -148,7 +148,9 @@ How lines are read:
 
 - **A direction opens a line and ends with its sentence.** Whatever follows
   stays action, so `CLOSE ON MARA. She does not look up.` is a shot and then
-  the action. Directions can follow one another (`Beat. LIGHTS DOWN.`).
+  the action. Directions can follow one another (`Beat. LIGHTS DOWN.`). One
+  on a line of its own is never a character cue, whatever is under it; a
+  character whose name is a direction needs the `@` (`@BLACKOUT`).
 - **Camera, transition and light cues are written in capitals**, as
   screenplays write them, and only match that way: `Close on midnight, the
   bar empties.` stays action.

@@ -201,19 +201,29 @@ function splitBlocks(lines, lineOf, start) {
 }
 
 /**
+ * Whether a row stages as a direction, which no cue does: "LIGHTS UP." has a
+ * cue's capitals, and the action under it isn't its dialogue. Forcing the cue
+ * (@BLACKOUT) keeps a character whose name is one.
+ */
+const isDirection = (row, spot) => !!spot(cleanText(row))?.row;
+
+/**
  * Every character cue in the script, key -> name as first written, before
  * anything is staged: a direction can name someone before their first line
  * ("MARA crosses downstage left." opening a scene).
  */
 function cueNames(blocks) {
-  const names = {};
-  for (const { rows } of blocks) {
-    const first = rows[0].trim();
-    if (rows.length < 2 || FORCED_ACTION_RE.test(first) || isSceneHeading(first)) continue;
-    const cue = parseCueLine(first);
-    if (cue.valid && !(slugifyKey(cue.name) in names)) names[slugifyKey(cue.name)] = cue.name;
-  }
-  return names;
+  const firsts = blocks.filter(({ rows }) => rows.length > 1).map(({ rows }) => rows[0].trim())
+    .filter(first => !FORCED_ACTION_RE.test(first) && !isSceneHeading(first) && parseCueLine(first).valid);
+  const named = rows => {
+    const names = {};
+    for (const { name } of rows.map(parseCueLine)) names[slugifyKey(name)] ??= name;
+    return names;
+  };
+  // "MARA EXITS." is a direction only once MARA is known, so everything that
+  // could be a cue is cast first, and the directions then taken back out.
+  const spot = directionSpotter(named(firsts));
+  return named(firsts.filter(first => !isDirection(first, spot)));
 }
 
 /**
@@ -423,7 +433,7 @@ export function parseFountainScript(source) {
       report('error', lines[0], 'A forced character cue (@) needs a name after the @.');
     }
 
-    if (rows.length > 1 && cue.valid) {
+    if (rows.length > 1 && cue.valid && !isDirection(first, spot)) {
       if (cue.dual) {
         report('warning', lines[0],
           `Dual dialogue (^) isn't staged at the same time: ${cue.name} speaks after the line before.`);

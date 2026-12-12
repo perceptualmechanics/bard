@@ -148,6 +148,30 @@ test('a direction in the middle of an action block splits it, keeping the action
   ]);
 });
 
+test('a direction with a row under it is still a direction, not a cue with dialogue', () => {
+  const { events, diagnostics, scenes } = staged(
+    'LIGHTS UP.\nThe room is bare.\n\nMARA EXITS.\nA door shuts.\n\nFADE IN:\nMorning.\n\nBLACKOUT\nSilence.');
+  assert.deepEqual(events, [
+    { type: 'light', kind: 'up', text: 'LIGHTS UP' },
+    { type: 'chorus', text: 'The room is bare.' },
+    { type: 'exit', keys: ['mara'], text: 'MARA EXITS' },
+    { type: 'chorus', text: 'A door shuts.' },
+    { type: 'transition', kind: 'fade-in', text: 'FADE IN:' },
+    { type: 'chorus', text: 'Morning.' },
+    { type: 'light', kind: 'blackout', text: 'BLACKOUT' },
+    { type: 'chorus', text: 'Silence.' },
+  ]);
+  assert.deepEqual(scenes[0].cast, ['mara', 'tomas']);
+  assert.deepEqual(diagnostics, []);
+});
+
+test('a name that only looks like a direction is still a cue, and @ forces one that is', () => {
+  const { castNames, diagnostics } = parseFountainScript(['MRS. BENNET', 'SPOT', 'LIGHTS TECHNICIAN', 'DR. NO', '@BLACKOUT']
+    .map(cue => `${cue}\nHello.`).join('\n\n'));
+  assert.deepEqual(Object.values(castNames), ['MRS. BENNET', 'SPOT', 'LIGHTS TECHNICIAN', 'DR. NO', 'BLACKOUT']);
+  assert.deepEqual(diagnostics, []);
+});
+
 test('near-misses stay action, exactly as before, with no diagnostic', () => {
   const lines = [
     'Mara crosses her arms.',
