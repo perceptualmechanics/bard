@@ -54,6 +54,13 @@ test('stepping back within a scene whose stage already matches redraws nothing',
   assert.deepEqual(calls.slice(before), [['onLine', 'ann', 'One.']]);
 });
 
+test('an intermission comes only between scenes that have something in them', () => {
+  const scene = (...texts) => ({ slug: '', events: texts.map(text => ({ type: 'chorus', text })) });
+  const { timeline } = compileScript([scene(), scene('One.'), scene(), scene('Two.'), scene()]);
+  assert.deepEqual(timeline.map(({ sceneIndex, event }) => [sceneIndex, event.text ?? event.type]),
+    [[1, 'One.'], [3, 'intermission'], [3, 'Two.']]);
+});
+
 test('a beat holds for its text at 55 ms a character, between 1.9 s and 40 s; an intermission for 4.4 s', () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {

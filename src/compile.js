@@ -37,7 +37,8 @@ export function compileScript(scenes, opts = {}) {
   const intermissions = opts.intermissions ?? scenes.length > 1;
   const timeline = [];
   scenes.forEach((scene, sceneIndex) => {
-    if (intermissions && sceneIndex > 0) {
+    // An intermission parts two performed pieces; a scene with nothing in it isn't one.
+    if (intermissions && scene.events.length && timeline.length) {
       timeline.push({ sceneIndex, event: { type: 'intermission' } });
     }
     scene.events.forEach(event => {
