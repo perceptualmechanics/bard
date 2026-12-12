@@ -13,7 +13,8 @@
  * @typedef {{ level: 'up'|'down'|'black', spot: null | { key: string } | { area: string } | { stage: true } }} Lights
  * @typedef {{ cast: string[], masks: Record<string,string>, places: Record<string,Place>,
  *   facing: Record<string,{ toward: string } | { away: true }>, lights: Lights,
- *   camera: Camera, speaker: string|null }} Stage
+ *   camera: Camera, speaker: string|null, faded: null|'fade-out'|'dissolve' }} Stage
+ *   `faded` is the transition that took the stage away, until a fade in or a new scene brings it back.
  */
 
 const WIDE = { shot: 'wide', subject: null, area: null };
@@ -35,6 +36,7 @@ export function openingStage(scene) {
     lights: { level: firstLight?.kind === 'up' ? 'black' : 'up', spot: null },
     camera: WIDE,
     speaker: null,
+    faded: null,
   };
 }
 
@@ -114,6 +116,10 @@ export function stageAfter(stage, event) {
       return { ...stage, lights: lightsAfter(stage.lights, event) };
     case 'camera':
       return { ...stage, camera: cameraAfter(stage.camera, event) };
+    case 'transition': {
+      const faded = event.kind === 'fade-out' || event.kind === 'dissolve' ? event.kind : event.kind === 'fade-in' ? null : stage.faded;
+      return faded === stage.faded ? stage : { ...stage, faded };
+    }
     case 'line':
       return stage.speaker === event.key ? stage : { ...stage, speaker: event.key };
     default:

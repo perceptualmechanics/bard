@@ -171,8 +171,8 @@ How lines are read:
   LETTER`) frames the area it names, or the whole stage. No props are
   invented.
 - **A jump lands with everything set.** `prev` and `goTo` land with the
-  camera, the blocking and the lights as playing to that point would have
-  left them, set at once, as entrances and masks already are.
+  camera, the blocking, the lights and any fade as playing to that point
+  would have left them, set at once, as entrances and masks already are.
 
 ### What is bard.js's own
 
@@ -199,8 +199,8 @@ not film or stage grammar:
 - **`Player`** walks a compiled `{ scenes, timeline }` script one event at
   a time — play, pause, next, prev, goTo, restart. A jump (prev, goTo)
   lands with the stage as playing up to it would have left it: the scene's
-  entrances, exits and masks are replayed, its lines are not. It knows nothing
-  about how anything is drawn.
+  entrances, exits, masks, staging and fades are replayed, its lines are not.
+  It knows nothing about how anything is drawn.
 - **A renderer** is any object with (some subset of) `mount`,
   `onSceneChange`, `onChorus`, `onEnter`, `onExit`, `onLine`, `onMask`,
   `onUnmask`, `onIntermission`, `onEnd`, `dispose`, and for staging,
@@ -209,7 +209,8 @@ not film or stage grammar:
   nothing of staging plays a directed scene as before, less the directions.
   - `onStage(stage, { event, instant, duration })` comes after every event,
     with the whole stage as it now stands: cast, masks, places, facing,
-    lights, camera and the last speaker (the shape is in `src/stage.js`).
+    lights, camera, the last speaker and any fade it is under (the shape is
+    in `src/stage.js`).
     `instant` is true while a jump replays the scene. `duration` is how long
     the Player holds this beat, so a move can take exactly that long.
   - `onSceneChange` also gets `{ stage }`, the stage the scene opens on.

@@ -5,9 +5,10 @@ const MAX_DUR = 40000;
 const MS_PER_CHAR = 55;
 const INTERMISSION_DUR = 4400;
 
-// Events that leave the stage different. A jump replays these, and only these:
-// a line or a transition is a moment, played once, never again on a jump.
-const REPLAYED = new Set(['enter', 'exit', 'mask', 'unmask', 'move', 'turn', 'light', 'camera']);
+// Events that can leave the stage different. A jump replays the ones that did,
+// and only those: a line or a cut is a moment, played once, never again on a
+// jump, but a fade out leaves the stage black.
+const REPLAYED = new Set(['enter', 'exit', 'mask', 'unmask', 'move', 'turn', 'light', 'camera', 'transition']);
 
 /**
  * How long the reel holds on `event` before the next. A beat is the shortest
@@ -144,7 +145,7 @@ export class Player {
   /**
    * Anything but the next event in the same scene: set the stage as playing
    * the scene from its start would have, replaying only the events that change
-   * it (entrances, exits, masks, blocking, lights, camera), instantly, so no
+   * it (entrances, exits, masks, blocking, lights, camera, fades), instantly, so no
    * line is spoken twice and nothing glides on the way. A stage that already
    * looks the same is left alone, so stepping back within a scene doesn't
    * redraw every figure.

@@ -69,3 +69,20 @@ test('fades and dissolves fade the stage over their dwell; the next scene comes 
   // The words are still there for anyone reading them.
   assert.equal(renderer.srLive.textContent, 'Three.');
 });
+
+test('a step back from a fade out or a dissolve brings the stage back, and a jump past one lands in the dark', async t => {
+  t.after(teardownFakeDom);
+  const { renderer, player, at } = await staged('INT. A\n\nOne.\n\nDISSOLVE TO:\n\nINT. B\n\nTwo.\n\nFADE OUT.\n\nThree.\n\nFADE IN:\n\nFour.');
+  const faded = () => renderer.stage.classList.contains('bard-faded');
+  for (const fade of ['DISSOLVE TO:', 'FADE OUT.']) {
+    player.goTo(at(fade));
+    assert.equal(faded(), true, fade);
+    player.prev();
+    assert.equal(faded(), false, `back from ${fade}`);
+  }
+  player.goTo(at('Three.'));
+  assert.equal(faded(), true);
+  assert.equal(renderer.stage.style.transitionDuration, '0ms', 'at once');
+  player.goTo(at('Four.'));
+  assert.equal(faded(), false);
+});
