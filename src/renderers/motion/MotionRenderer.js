@@ -292,7 +292,7 @@ export class MotionRenderer {
     this.slug.style.opacity = '';
     this.animate(this.slug, [{ opacity: 0 }, { opacity: 1 }], { duration: 800, delay: 300 });
     if (carried) this.carry(carried);
-    this.live.openScene(scene?.slug);
+    this.live.openScene(scene);
     if (stage) this.draw(stage, { type: 'scene' }, 'cut', 0);
   }
 

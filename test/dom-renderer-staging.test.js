@@ -106,4 +106,6 @@ test('the live region keeps a scene\'s heading with its first event, and says wh
     'LIGHTS DOWN', 'MARA exits', 'Scene: INT. B.', 'Later.']);
   player.goTo(at('CLOSE ON MARA'));
   assert.equal(renderer.srLive.textContent, 'Scene: INT. A.');
+  player.goTo(at('Hi.'));
+  assert.equal(renderer.srLive.textContent, 'mara: Hi.', 'still in the same scene');
 });

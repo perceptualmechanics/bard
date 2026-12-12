@@ -33,11 +33,15 @@ export function describe(event, nameOf) {
 export class LiveRegion {
   constructor(el) {
     this.el = el;
+    this.scene = null;
     this.heading = '';
   }
 
-  openScene(slug) {
-    this.heading = slug ? `Scene: ${slug}.` : '';
+  /** A jump within a scene opens it again to redraw it, which is nothing to say. */
+  openScene(scene) {
+    if (scene === this.scene) return;
+    this.scene = scene;
+    this.heading = scene?.slug ? `Scene: ${scene.slug}.` : '';
     this.el.textContent = this.heading;
   }
 

@@ -133,7 +133,7 @@ export class DomRenderer {
     Object.values(this.actorEls).forEach(el => el.remove());
     this.actorEls = {};
     this.caption.textContent = '';
-    this.live.openScene(scene?.slug);
+    this.live.openScene(scene);
     this.fade(false, 0); // a new scene comes up out of any fade that ended the last
     if (stage) this.onStage(stage);
   }
