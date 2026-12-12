@@ -400,8 +400,8 @@ and a mask never carries across scenes.
 scene headings, action (forced with `!`), character cues and dialogue,
 parentheticals, lyrics (`~`), transitions, notes, sections and synopses
 (never staged: they're the writer's outline), a title page (any keys, values
-running on to indented lines) — down to the same four-event vocabulary
-`compileScript` already produces. Nothing in `Player` or the renderer
+running on to indented lines) — down to the same events a scene in the
+native format is written in, staging included. Nothing in `Player` or the renderer
 contract changes; this is a second way to arrive at a `{ scenes, timeline }`
 script, not a new engine.
 
@@ -480,8 +480,8 @@ node e2e/serve.js        # then open http://127.0.0.1:4173/demo/
    Sound cues are still to come.
 2. ~~A text-based authoring layer on top of the same event model~~ — landed:
    see "Authoring a scene (Fountain)" above. The subset covers everything
-   a bard.js scene can represent; a fuller Fountain implementation (dual
-   dialogue, mid-scene stage directions) would need richer events from (1)
-   first, not a bigger parser.
+   a bard.js scene can represent, stage and camera directions included; dual
+   dialogue would need a timeline with an "at the same time" first, not a
+   bigger parser.
 3. ~~A second renderer as the actual proof that "renderer-agnostic" is
    real~~ — landed: `renderers/motion`, the script as kinetic type.
