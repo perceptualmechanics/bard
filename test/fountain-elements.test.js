@@ -26,6 +26,11 @@ test('sections (#) and synopses (=) are the writer\'s outline: never staged, nev
   assert.deepEqual(diagnostics, []);
 });
 
+test('a page break (===) takes nothing with it: the text against it is staged', () => {
+  const { scenes } = parseFountainScript('INT. BAR\n\nOne.\n===\nTwo.');
+  assert.deepEqual(texts(scenes), ['One.', 'Two.']);
+});
+
 test('forced action (!) stages as action, even in capitals, with the ! taken off', () => {
   const { scenes, diagnostics } = parseFountainScript('INT. BAR\n\n!THE LIGHTS GO OUT.\nNothing.');
   assert.deepEqual(scenes[0].events, [{ type: 'chorus', text: 'THE LIGHTS GO OUT. Nothing.' }]);

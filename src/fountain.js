@@ -178,16 +178,21 @@ function extractTitlePage(lines) {
   return { meta, start: i };
 }
 
-/** @returns {{ rows: string[], lines: number[] }[]} each row with its source line number */
+/**
+ * Blocks are what blank lines part, except that a scene heading is always one
+ * line: whatever runs on under it is a block of its own.
+ * @returns {{ rows: string[], lines: number[], underHeading: boolean }[]} each row with its source line number
+ */
 function splitBlocks(lines, lineOf, start) {
   const blocks = [];
   let cur = null;
   for (let i = start; i < lines.length; i++) {
     const row = lines[i].trim();
-    if (row === '' || OUTLINE_RE.test(row)) {
+    if (row === '' || OUTLINE_RE.test(row) || PAGE_BREAK_RE.test(row)) {
       cur = null;
     } else {
-      if (!cur) { cur = { rows: [], lines: [] }; blocks.push(cur); }
+      const underHeading = !!cur && isSceneHeading(cur.rows[0].trim());
+      if (!cur || underHeading) { cur = { rows: [], lines: [], underHeading }; blocks.push(cur); }
       cur.rows.push(lines[i]);
       cur.lines.push(lineOf[i]);
     }
@@ -372,8 +377,9 @@ export function parseFountainScript(source) {
     flush();
   }
 
-  for (const { rows, lines } of blocks) {
+  for (const { rows, lines, underHeading } of blocks) {
     const first = rows[0].trim();
+    if (underHeading) report('warning', lines[0], 'A scene heading needs a blank line after it; this is staged as if it had one.');
 
     if (FORCED_ACTION_RE.test(first)) {
       ensureScene();
@@ -386,8 +392,6 @@ export function parseFountainScript(source) {
       openScene(headingText(first));
       continue;
     }
-
-    if (PAGE_BREAK_RE.test(first)) continue; // no pages here, nothing to do
 
     // Fountain's transitions ("… TO:", or forced with >), and the ones in the
     // table it leaves to action ("FADE OUT.").

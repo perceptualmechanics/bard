@@ -443,9 +443,10 @@ whole. An **error** means part of the script won't stage as written: a
 parenthetical with no dialogue after it, an unclosed `/*` or `[[`, a bare
 `@` cue, or a script with nothing to stage. A **warning** means it stages
 but something was dropped or reread: a transition bard.js doesn't know
-(played as a cut), dual dialogue played in turn, a lone uppercase line that
-reads like a cue with no dialogue, or a direction that couldn't stage as
-written (see "Staging" above).
+(played as a cut), text with no blank line between it and the scene heading
+above it, dual dialogue played in turn, a lone uppercase line that reads like
+a cue with no dialogue, or a direction that couldn't stage as written (see
+"Staging" above).
 
 Transitions, and the stage and camera directions in the table above, are
 staged; `MARA exits.` closes Fountain's gap of having no exit. Deliberately

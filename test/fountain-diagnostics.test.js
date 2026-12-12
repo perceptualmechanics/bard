@@ -76,3 +76,11 @@ test('CRLF sources report the same line numbers as LF', () => {
   const lf = `INT. BAR\n\nBRIAN\nHello.\n(sighs)`;
   assert.deepEqual(errors(lf.replace(/\n/g, '\r\n')), errors(lf));
 });
+
+test('text directly under a scene heading is staged as if the blank line were there, with a warning', () => {
+  const { scenes, diagnostics } = parseFountainScript(`INT. ROOM - DAY\nMara sits alone.\nShe waits.\n\nINT. HALL\nMARA\nHello.`);
+  assert.deepEqual(scenes.map(s => s.slug), ['INT. ROOM - DAY', 'INT. HALL']);
+  assert.deepEqual(scenes[0].events, [{ type: 'chorus', text: 'Mara sits alone. She waits.' }]);
+  assert.deepEqual(scenes[1].events.map(e => [e.type, e.text]), [['enter', undefined], ['line', 'Hello.']]);
+  assert.deepEqual(diagnostics.map(d => [d.severity, d.line]), [['warning', 2], ['warning', 6]]);
+});
