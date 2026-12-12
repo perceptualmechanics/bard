@@ -158,6 +158,36 @@ test('dialogue is real text, the live region carries it once, and the page is ax
   expect((await axe()).violations).toEqual([]);
 });
 
+test('a renderer chosen while another is still loading is the only one that runs', async ({ page }) => {
+  let arrive;
+  const asked = new Promise(resolve => { arrive = resolve; });
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/MotionRenderer.js', async route => { arrive(); await held; await route.continue(); });
+  await page.goto('/demo/staging/');
+  await asked;
+  await page.getByLabel('stick figures').check();
+  await page.waitForFunction(() => window.bardDemo?.kind === 'dom');
+  const loaded = page.waitForResponse('**/motion/sound.js');
+  release();
+  await loaded;
+  await page.evaluate(() => import('bardjs/renderers/motion')); // the late one has had its turn
+  expect(await page.evaluate(() => [window.bardDemo.kind, document.querySelectorAll('.bardm').length, document.querySelectorAll('.bard-stage').length]))
+    .toEqual(['dom', 0, 1]);
+
+  // Once both are loaded, flicking between them keeps the place and goes on playing.
+  const at = await page.evaluate(async () => {
+    const { player } = window.bardDemo;
+    player.goTo(5);
+    const pick = value => document.querySelector(`input[value="${value}"]`).click();
+    pick('motion'); pick('dom'); pick('motion');
+    return player.index;
+  });
+  await page.waitForFunction(() => window.bardDemo.kind === 'motion');
+  expect(await page.evaluate(() => [window.bardDemo.player.index, window.bardDemo.player.playing, document.querySelector('#stage').children.length]))
+    .toEqual([at, true, 1]);
+});
+
 test('sound is off until the viewer turns it on, from the keyboard too', async ({ page }) => {
   await page.addInitScript(() => {
     const Real = window.AudioContext;

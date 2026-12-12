@@ -21,6 +21,7 @@ let cast = null;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let player = null;
+let latest = 0; // the newest swap asked for
 
 function updateControls() {
   progressEl.textContent = player.index < 0 ? 'start' : `${player.index + 1} / ${player.length}`;
@@ -40,18 +41,24 @@ async function makeRenderer(kind) {
   return { renderer: new DomRenderer({ cast }), kind: 'dom' };
 }
 
-/** Swap renderers, keeping the place in the scene and whether it was playing. */
-async function use(kind, { from = player?.index ?? -1 } = {}) {
-  const at = from;
+/**
+ * Swap renderers, keeping whether it was playing and, in the same script, the
+ * place. The old one plays on until the new one has loaded; if another was
+ * chosen meanwhile, that one takes over instead.
+ */
+async function use(kind) {
+  const swap = ++latest;
+  const made = await makeRenderer(kind);
+  if (swap !== latest) return;
+  const at = player?.script === script ? player.index : 0;
   const playing = player ? player.playing : !reducedMotion.matches;
   player?.dispose();
   stageEl.replaceChildren();
-  const made = await makeRenderer(kind);
   stageEl.className = made.kind;
-  // A fresh renderer needs the mount in place; the 3D one sizes itself to it.
+  // A fresh renderer needs the mount in place; the motion one sizes itself to it.
   player = new Player(script, made.renderer, { onAdvance: updateControls, onEnd: updateControls });
   player.mount(stageEl);
-  player.goTo(Math.max(0, at));
+  player.goTo(at);
   if (playing) player.play(); else player.pause();
   updateControls();
   // A handle for tests and for anyone curious in the console.
@@ -75,7 +82,7 @@ function load(name) {
   ({ cast } = SCRIPTS[name]);
   script = compileFountainScript(SCRIPTS[name].source, { intermissions: false });
   titleEl.textContent = SCRIPTS[name].title;
-  return use(chosen('renderer'), { from: -1 });
+  return use(chosen('renderer'));
 }
 
 document.querySelectorAll('input[name="renderer"]').forEach(input =>
