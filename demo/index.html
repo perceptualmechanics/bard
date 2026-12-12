@@ -183,6 +183,7 @@
     }
 
     .picker-label {
+      display: block;
       font-size: 0.66rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
@@ -282,7 +283,7 @@
 
       <div id="options-panel" hidden>
         <div class="picker-row">
-          <p class="picker-label">choose which plays to run</p>
+          <label class="picker-label" for="scene-select">choose which plays to run</label>
           <select id="scene-select" multiple size="8"></select>
           <p class="picker-hint">click to select one · cmd/ctrl-click (or shift-click) for more than one</p>
           <div class="picker-actions">
@@ -294,7 +295,7 @@
         </div>
 
         <div class="picker-row">
-          <p class="picker-label">choose a venue</p>
+          <label class="picker-label" for="venue-select">choose a venue</label>
           <select id="venue-select"></select>
         </div>
 

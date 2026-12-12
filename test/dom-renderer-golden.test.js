@@ -1,6 +1,7 @@
 // The DOM renderer's output for every demo scene, step by step and by jump,
 // against a record taken from main before the staging work: what an existing
-// scene looks like must not move. BARD_GOLDEN=write re-records it.
+// scene looks like must not move. BARD_GOLDEN=write re-records it, as was done
+// when the live region alone changed, to say entrances and keep the heading.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';

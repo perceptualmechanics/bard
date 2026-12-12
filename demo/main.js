@@ -18,6 +18,8 @@ const optionsBtn = document.querySelector('[data-act="options"]');
 const overlayTopEl = document.querySelector('.overlay-top');
 const overlayBottomEl = document.querySelector('.overlay-bottom');
 
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
 const renderer = new DomRenderer({ cast: CAST });
 
 function syncLayout() {
@@ -77,6 +79,11 @@ const player = new Player(compileScript(shuffle(SCENES)), renderer, {
   onEnd: () => { setPlayLabel(); progressEl.textContent = 'end of the reel'; },
 });
 
+/** Start these plays from the top; a viewer who asked for less motion presses play themselves. */
+function run(scenes) {
+  player.restart(compileScript(shuffle(scenes)), { autoplay: !reducedMotion.matches });
+}
+
 player.mount(stageFrame);
 buildPicker();
 buildVenuePicker();
@@ -97,7 +104,7 @@ document.querySelector('.controls').addEventListener('click', (e) => {
   else if (act === 'play') { player.toggle(); setPlayLabel(); }
   else if (act === 'restart') {
     const chosen = currentSelection();
-    player.restart(compileScript(shuffle(chosen.length ? chosen : SCENES)));
+    run(chosen.length ? chosen : SCENES);
     setPlayLabel();
     updateProgress();
   } else if (act === 'options') {
@@ -125,12 +132,13 @@ document.querySelector('.picker-actions').addEventListener('click', (e) => {
       return;
     }
     pickerNoteEl.textContent = '';
-    player.restart(compileScript(shuffle(chosen)));
+    run(chosen);
     setPlayLabel();
     updateProgress();
   }
 });
 
-player.play();
+if (reducedMotion.matches) player.goTo(0);
+else player.play();
 setPlayLabel();
 updateProgress();

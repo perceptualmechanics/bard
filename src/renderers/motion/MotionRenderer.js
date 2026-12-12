@@ -7,6 +7,7 @@
 // animations to land exactly where a jump lands, and pause pauses them.
 import { PACE, EASE, readLine, shotFor, dwellFor, holdFor, frameState } from './shots.js';
 import { Sound } from './sound.js';
+import { LiveRegion, describe } from '../live.js';
 
 // The faces a cast can be set in. Several, but no heavy serifs: Instrument
 // Serif is a light display italic. The renderer only names them, with
@@ -35,8 +36,6 @@ const PAST_OPACITY = 0.45; // a line already answered stays, dimmed
 const REFLOW_MS = 600; // everyone making room when someone comes or goes
 const TRAIL_STAGGER = 130; // between the letters of a trailing word
 const SPOT_DIM = 0.55; // the wash, under a spot
-// Directions whose effect is only seen: their words go to the live region.
-const DESCRIBED = new Set(['enter', 'exit', 'mask', 'unmask', 'light']);
 // Properties reduced motion keeps: fades, nothing that moves.
 const STILL = new Set(['opacity', 'offset', 'easing', 'composite']);
 
@@ -136,12 +135,12 @@ export class MotionRenderer {
     this.soundButton = el('button', 'bardm-sound', { type: 'button', 'aria-pressed': 'false' });
     this.soundButton.textContent = 'Sound off';
     this.soundButton.addEventListener('click', () => this.setSound(!this.sound.on));
-    this.live = el('div', 'bardm-live', { 'aria-live': 'polite', 'aria-atomic': 'true' });
+    this.live = new LiveRegion(el('div', 'bardm-live', { 'aria-live': 'polite', 'aria-atomic': 'true' }));
     this.camera.appendChild(this.narration);
     this.camera.appendChild(this.aside);
     this.space.appendChild(this.camera);
     this.space.appendChild(this.slug);
-    for (const node of [this.field, this.space, this.iris, this.flash, this.veil, this.soundButton, this.live]) this.root.appendChild(node);
+    for (const node of [this.field, this.space, this.iris, this.flash, this.veil, this.soundButton, this.live.el]) this.root.appendChild(node);
     container.appendChild(this.root);
     this.motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
     this.portrait = this.isPortrait();
@@ -293,7 +292,7 @@ export class MotionRenderer {
     this.slug.style.opacity = '';
     this.animate(this.slug, [{ opacity: 0 }, { opacity: 1 }], { duration: 800, delay: 300 });
     if (carried) this.carry(carried);
-    this.announce(scene?.slug ? `Scene: ${scene.slug}.` : '');
+    this.live.openScene(scene?.slug);
     if (stage) this.draw(stage, { type: 'scene' }, 'cut', 0);
   }
 
@@ -316,6 +315,10 @@ export class MotionRenderer {
     this.begin();
     const shot = instant ? 'cut' : shotFor(event, this.scene);
     this.draw(stage, event, shot, instant ? 0 : duration);
+    if (instant) return;
+    const seen = describe(event, key => this.nameOf(key));
+    if (seen) this.announce(seen);
+    this.live.settle();
   }
 
   // ---- drawing --------------------------------------------------------------
@@ -349,7 +352,6 @@ export class MotionRenderer {
     else if (shot === 'beat' || shot === 'pause') {
       this.animate(this.camera, [{ opacity: 1 }, { opacity: shot === 'pause' ? 0.4 : 0.55 }, { opacity: 1 }], { duration, easing: EASE.dolly });
     }
-    if (moving && DESCRIBED.has(event.type)) this.announce(event.text);
   }
 
   drawBlock(key, from, to, event, shot, duration) {
@@ -682,7 +684,7 @@ export class MotionRenderer {
   }
 
   announce(text) {
-    if (this.live) this.live.textContent = text;
+    this.live.say(text);
   }
 
   /** The frame's resting state, as plain values: for tests, and anyone inspecting a performance. */

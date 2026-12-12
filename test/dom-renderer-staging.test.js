@@ -67,7 +67,7 @@ test('fades and dissolves fade the stage over their dwell; the next scene comes 
   player.next();
   assert.deepEqual(faded(), [true, true]);
   // The words are still there for anyone reading them.
-  assert.equal(renderer.srLive.textContent, 'Three.');
+  assert.equal(renderer.srLive.textContent, 'Scene: INT. C. Three.');
 });
 
 test('a step back from a fade out or a dissolve brings the stage back, and a jump past one lands in the dark', async t => {
@@ -94,4 +94,16 @@ test('dispose() takes everything the renderer mounted out of its container', asy
   assert.ok(renderer.container.children.length > 0);
   player.dispose();
   assert.equal(renderer.container.children.length, 0);
+});
+
+test('the live region keeps a scene\'s heading with its first event, and says what is only seen; a replay says nothing', async t => {
+  t.after(teardownFakeDom);
+  const { renderer, player, at } = await staged(
+    'INT. A\n\nMARA\nHi.\n\nMARA crosses downstage left.\n\nLIGHTS DOWN.\n\nCLOSE ON MARA.\n\nMARA exits.\n\nINT. B\n\nCUT TO:\n\nLater.');
+  const said = [];
+  for (let i = 0; i < player.length; i++) { player.goTo(i); said.push(renderer.srLive.textContent); }
+  assert.deepEqual(said, ['Scene: INT. A. mara enters.', 'mara: Hi.', 'MARA crosses downstage left', 'LIGHTS DOWN',
+    'LIGHTS DOWN', 'MARA exits', 'Scene: INT. B.', 'Later.']);
+  player.goTo(at('CLOSE ON MARA'));
+  assert.equal(renderer.srLive.textContent, 'Scene: INT. A.');
 });

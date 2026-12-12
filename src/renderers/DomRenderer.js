@@ -1,6 +1,7 @@
 
 import { asciiBubble } from '../text.js';
 import { STAGE_AREAS } from '../directions.js';
+import { LiveRegion, describe } from './live.js';
 
 // The figure anyone without a cast entry, or without an idle mask, wears.
 const DEFAULT_FIGURE = ['(o)', '/|\\', '/ \\'];
@@ -81,6 +82,12 @@ function injectBaseStyles() {
     .bard-stage, .bard-caption { transition-property: opacity; }
     .bard-sr-live { position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip: rect(0,0,0,0); white-space: nowrap; }
+    /* Reduced motion keeps the fades; nothing moves or grows. */
+    @media (prefers-reduced-motion: reduce) {
+      .bard-actor { transform: none; transition-property: opacity, filter; }
+      .bard-actor.talking pre.bard-mask { animation: none; }
+      .bard-bubble { transform: translateX(-50%); transition-property: opacity; }
+    }
   `;
   document.head.appendChild(style);
 }
@@ -115,6 +122,7 @@ export class DomRenderer {
     this.srLive.className = 'bard-sr-live';
     this.srLive.setAttribute('aria-live', 'polite');
     this.srLive.setAttribute('aria-atomic', 'true');
+    this.live = new LiveRegion(this.srLive);
 
     container.appendChild(this.stage);
     container.appendChild(this.caption);
@@ -125,7 +133,7 @@ export class DomRenderer {
     Object.values(this.actorEls).forEach(el => el.remove());
     this.actorEls = {};
     this.caption.textContent = '';
-    this.srLive.textContent = scene?.slug ? `Scene: ${scene.slug}.` : '';
+    this.live.openScene(scene?.slug);
     this.fade(false, 0); // a new scene comes up out of any fade that ended the last
     if (stage) this.onStage(stage);
   }
@@ -149,8 +157,12 @@ export class DomRenderer {
     }
   }
 
-  /** Where figures stand (left, center or right) and how lit they are. */
-  onStage({ cast, places, lights }) {
+  nameOf(key) {
+    return this.cast[key]?.name || key;
+  }
+
+  /** Where figures stand (left, center or right) and how lit they are; and, as it plays, what just changed, in words. */
+  onStage({ cast, places, lights }, { event, instant } = {}) {
     const placed = cast.some(key => places[key]);
     if (placed || this.placed) {
       for (const key of cast) {
@@ -173,6 +185,10 @@ export class DomRenderer {
         else el.classList.remove('bard-spotlit');
       }
     }
+    if (!event || instant) return;
+    const seen = describe(event, key => this.nameOf(key));
+    if (seen) this.live.say(seen);
+    this.live.settle();
   }
 
   onEnter(keys) {
@@ -191,7 +207,7 @@ export class DomRenderer {
       pre.textContent = (person.masks?.idle || DEFAULT_FIGURE).join('\n');
       const name = document.createElement('div');
       name.className = 'bard-name';
-      name.textContent = person.name || key;
+      name.textContent = this.nameOf(key);
       el.appendChild(archetype);
       el.appendChild(pre);
       el.appendChild(name);
@@ -213,22 +229,16 @@ export class DomRenderer {
 
   onMask(key, mask) {
     const el = this.actorEls[key];
-    const person = this.cast[key] || { name: key };
-    const archetype = person.archetypeMasks?.[mask];
+    const archetype = this.cast[key]?.archetypeMasks?.[mask];
     if (!el || !archetype) return;
     const pre = el.querySelector('pre.bard-archetype');
     pre.textContent = archetype.lines.join('\n');
     pre.style.color = archetype.color || '';
     el.classList.add('masked');
-    this.srLive.textContent = `${person.name || key} puts on the ${mask} mask.`;
   }
 
   onUnmask(key) {
-    const el = this.actorEls[key];
-    if (!el) return;
-    el.classList.remove('masked');
-    const person = this.cast[key] || { name: key };
-    this.srLive.textContent = `${person.name || key} removes the mask.`;
+    this.actorEls[key]?.classList.remove('masked');
   }
 
   clearBubbles() {
@@ -239,7 +249,7 @@ export class DomRenderer {
   onChorus(text) {
     this.clearBubbles();
     this.caption.textContent = text;
-    this.srLive.textContent = text;
+    this.live.say(text);
   }
 
   onLine(key, text, { mask, voice, silent } = {}) {
@@ -251,8 +261,8 @@ export class DomRenderer {
       if (pre) pre.textContent = (person.masks?.[mask] || person.masks?.idle || DEFAULT_FIGURE).join('\n');
     }
 
-    const announce = `${person.name || key}${voice ? ' (voice)' : ''}: ${text}`;
-    this.srLive.textContent = announce;
+    const speaker = `${this.nameOf(key)}${voice ? ' (voice)' : ''}`;
+    this.live.say(`${speaker}: ${text}`);
 
     if (silent || !el) return; // reaction beats, or an offstage voice with no figure to bubble from
 
@@ -261,7 +271,7 @@ export class DomRenderer {
 
     const bubble = document.createElement('div');
     bubble.className = 'bard-bubble';
-    bubble.innerHTML = `<span class="bard-bubble-name">${escapeHtml(person.name || key)}${voice ? ' (voice)' : ''}</span>${escapeHtml(asciiBubble(text, false))}`;
+    bubble.innerHTML = `<span class="bard-bubble-name">${escapeHtml(speaker)}</span>${escapeHtml(asciiBubble(text, false))}`;
     el.appendChild(bubble);
     requestAnimationFrame(() => bubble.classList.add('on'));
   }
@@ -269,7 +279,7 @@ export class DomRenderer {
   onIntermission() {
     this.clearBubbles();
     this.caption.textContent = '— intermission —';
-    this.srLive.textContent = 'Intermission.';
+    this.live.say('Intermission.');
   }
 
   dispose() {

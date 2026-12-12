@@ -63,6 +63,14 @@ test('the live region carries each line once, and the words of what is only seen
   assert.ok(!said.some(s => /CLOSE ON|PUSH IN|WIDE ON/.test(s)), 'camera directions are never read out');
 });
 
+test('the live region keeps a scene\'s heading with its first event, and names someone who enters to speak', () => {
+  const { renderer, player } = mounted(compileFountainScript('INT. HALL\n\nIDA\nHello.'), SKETCH_CAST);
+  player.goTo(0);
+  assert.equal(renderer.live.el.textContent, 'Scene: INT. HALL. Ida enters.');
+  player.next();
+  assert.equal(renderer.live.el.textContent, 'Ida: Hello.');
+});
+
 function animated(reducedMotion) {
   const frames = [];
   FakeElement.prototype.animate = function (keyframes, options) {

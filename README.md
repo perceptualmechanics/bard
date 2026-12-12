@@ -225,6 +225,9 @@ not film or stage grammar:
   - fades and dissolves fade the stage
   - the areas order the row left, center and right, as the house sees it
   - the lights dim the figures, and a spot keeps one lit
+  - a live region carries the lines, the narration, the scene heading, and
+    what entrances, exits, masks, crosses, turns and lights do
+  - with `prefers-reduced-motion`, only its fades remain
 - **`renderers/motion`** is the second renderer: the script as kinetic
   type. See below. It has no dependencies, and loads only when imported.
 - **`compile.js`** turns scenes into the flat timeline `Player` walks.
@@ -265,8 +268,8 @@ taller than it is wide turns its columns into rows.
   playing, stepping and jumping all keep it.
 - **Text.** Every word on screen is real text. A polite live region carries
   each line once ("Ida, as The Queen: MY LORDS!"), the narration, the scene
-  heading, and what entrances, exits, masks and lights do. Camera directions
-  are not announced: they change the picture, not the play.
+  heading, and what entrances, exits, masks, crosses, turns and lights do.
+  Camera directions are not announced: they change the picture, not the play.
 - **Reduced motion.** With `prefers-reduced-motion` (or `reducedMotion: true`),
   only fades and cuts remain: nothing moves, blurs or grows.
 - **Sound.** Off until the viewer presses the sound button: room tone while
